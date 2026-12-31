@@ -1,0 +1,90 @@
+// Loads the photo textures, furniture and people in assets/ (all public domain, see assets/CREDITS.md).
+// need(map) must finish before a map is built; after that prop() and body() answer at once.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { wear } from './look.js';
+
+const M = 12.5; // game units per metre
+const NEED = {
+  burrow: [],
+  apartment: ['people/giant', ...['sofa.three-seat', 'chair.dining', 'chair.arm-modern', 'cabinet.wood-modern', 'shelf.display-oak', 'decor.books', 'decor.vase-ceramic', 'decor.vase-brass', 'table.coffee-rect', 'light.pendant-modern', 'plant.floor-tall', 'plant.floor-02', 'plant.table', 'art.frame-landscape', 'art.frame-small'].map(n => 'models/' + n)],
+  street: ['people/suit', 'people/jacket', 'models/outdoor.table-set', 'models/planter.box-low', 'models/plant.floor-02'],
+  alley: ['models/chair.shell-stacking', 'models/stool.bar-metal', 'models/planter.box-low'],
+  park: [], subway: ['people/suit', 'people/woman'],
+  bodega: ['models/stool.bar-metal', 'models/plant.table'],
+};
+const got = {}, wait = {}, tex = {};
+const gl = new GLTFLoader();
+gl.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'plain-images' }; }); // <img> works in places where fetching a blob is blocked
+
+function load(name) {
+  return wait[name] ||= gl.loadAsync(`assets/${name}.glb`).then(({ scene: s }) => {
+    const man = name.startsWith('people/'), seen = new Set();
+    s.traverse(o => {
+      if (!o.isMesh) return; o.userData.keep = true; o.castShadow = o.receiveShadow = true;
+      for (const m of [o.material].flat()) { if (seen.has(m)) continue; seen.add(m); if (m.map) m.map.anisotropy = 8; if (!man && !m.transparent && !m.alphaTest) wear(m, { local: false, amt: .45, bump: .004 }); }
+    });
+    s.updateMatrixWorld(true); got[name] = { s, box: new THREE.Box3().setFromObject(s) };
+  }).catch(e => { console.warn('Could not load', name, e); delete wait[name]; });
+}
+export const need = map => Promise.all((NEED[map] || []).map(load));
+export const fetchRest = async () => { for (const m in NEED) await need(m); };
+
+const FAMS = ['wood', 'grain', 'tile', 'brick', 'concrete', 'asphalt', 'plaster', 'fabric', 'marble', 'rug'];
+export function loadSurfaces() {
+  const L = new THREE.TextureLoader();
+  return Promise.all(FAMS.flatMap(f => ['d', 'n', 'r'].map(k => L.loadAsync(`assets/tex/${f}.${k}.webp`).then(t => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (k === 'd') t.colorSpace = THREE.SRGBColorSpace; (tex[f] ||= {})[k] = t;
+  }).catch(e => console.warn('Could not load surface', f, k, e)))));
+}
+export const surface = f => tex[f];
+
+// A piece of furniture standing on (x, y, z), facing ry. fit: [w, h, d] in game units, or leave out for true size.
+export function prop(scene, name, x, y, z, { ry = 0, fit, k = 1, tint } = {}) {
+  const a = got['models/' + name], g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); if (!a) return g;
+  const o = a.s.clone(), s = a.box.getSize(new THREE.Vector3()), c = a.box.getCenter(new THREE.Vector3()), w = new THREE.Group();
+  o.position.set(-c.x, -a.box.min.y, -c.z); w.add(o); w.rotation.y = Math.PI; // the models look down -z, the game looks down +z
+  fit ? w.scale.set(fit[0] / s.x, fit[1] / s.y, fit[2] / s.z) : w.scale.setScalar(M * k);
+  o.traverse(q => { if (q.isMesh) { q.userData.keep = true; if (tint) { q.material = q.material.clone(); q.material.color.set(tint); wear(q.material, { amt: .45, bump: .004 }); } } });
+  g.add(w); g.updateMatrixWorld(true); return g;
+}
+
+/* ---------- people ---------- */
+const V = (x, y, z) => new THREE.Vector3(x, y, z), X = V(1, 0, 0), Z = V(0, 0, 1), Q = () => new THREE.Quaternion(), qa = Q(), qb = Q(), va = V(0, 0, 0);
+// kind: giant, suit, jacket or woman. Bones rest unrotated, so every rotation below is about the world's axes.
+export function human(kind, { phone = false, tint, scale = 1 } = {}) {
+  const g = new THREE.Group(), a = got['people/' + kind], b = {};
+  const legs = [-1, 1].map(s => ({ s, position: { x: s * 1.2 }, rotation: { x: 0 }, userData: { k: { rotation: { x: 0 } } } }));
+  g.userData = { legs, top: 24, anim() { } }; if (!a) return g;
+  const o = clone(a.s); g.add(o); g.scale.setScalar(scale);
+  o.traverse(m => { if (m.isBone) b[m.name] = m; if (m.isMesh) { m.userData.keep = true; if (tint && /suit/.test(m.material.name)) { m.material = m.material.clone(); m.material.color.set(tint); } } });
+  const side = s => s > 0 ? '_L' : '_R', rootY = b.root.position.y;
+  for (const l of legs) {
+    const e = side(l.s); Object.assign(l, { up: b['upperleg' + e], lo: b['lowerleg' + e], ft: b['foot' + e], arm: b['upperarm' + e], fore: b['lowerarm' + e], hand: b['wrist' + e] });
+    const d = l.lo.position.clone().add(l.ft.position); l.in = Math.atan2(d.x, -d.y) - l.s * .02; l.A = l.lo.position.length(); l.B = l.ft.position.length(); // legs rest apart: bring them under the hips
+    l.u0 = l.fore.position.clone().normalize(); l.f0 = l.hand.position.clone().normalize(); l.position.x = l.up.position.x; l.sole = rootY + l.up.position.y + l.lo.position.y + l.ft.position.y;
+  }
+  const aim = (l, up, fore) => { qa.setFromUnitVectors(l.u0, up.normalize()); l.arm.quaternion.copy(qa); qb.setFromUnitVectors(l.f0, fore.normalize()); l.fore.quaternion.copy(qa).invert().multiply(qb); };
+  if (phone) {
+    const l = legs[1], p = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(.95, 1.95, .12), new THREE.MeshStandardMaterial({ color: '#101114', roughness: .25 })), scr = new THREE.Mesh(new THREE.PlaneGeometry(.86, 1.82), new THREE.MeshBasicMaterial({ color: '#cfe6ff' })); scr.position.z = -.065; scr.rotation.y = Math.PI; p.add(body, scr); body.castShadow = true;
+    l.pose = [V(.2, -.86, .42), V(-.42, .42, .8)]; aim(l, l.pose[0].clone(), l.pose[1].clone()); l.hand.add(p); p.position.copy(l.f0).multiplyScalar(1.5).add(va.set(0, .1, 0).applyQuaternion(qb.clone().invert())); p.quaternion.copy(qb).invert().multiply(Q().setFromEuler(new THREE.Euler(-.5, 0, 0)));
+  }
+  let walk = null;
+  g.userData.anim = (t, sp = 0, dt = 0, ph = 0) => {
+    const k = Math.min(sp / 5, 1), run = Math.min(Math.max(sp - 7, 0) / 4, 1), amp = (.4 + run * .16) * k; walk = (walk ?? ph) + sp * dt * (.37 - run * .08) / scale; const w = walk; let low = 9;
+    for (const l of legs) {
+      const p = w + (l.s > 0 ? Math.PI : 0), s = Math.sin(p), c = Math.cos(p), hip = -s * amp - .05 * k, knee = (Math.max(0, Math.cos(p - .15)) ** 1.4 * (.9 + run * .5) + .07) * k;
+      l.rotation.x = hip; l.userData.k.rotation.x = knee;
+      l.up.quaternion.setFromAxisAngle(X, hip).multiply(qa.setFromAxisAngle(Z, -l.in)); l.lo.quaternion.setFromAxisAngle(X, knee);
+      const pitch = (hip + knee) * (c > 0 ? .3 : s < 0 ? .4 : .1); l.ft.quaternion.setFromAxisAngle(Z, l.in).multiply(qa.setFromAxisAngle(X, pitch - hip - knee));
+      low = Math.min(low, l.up.position.y - l.A * Math.cos(hip) - l.B * Math.cos(hip + knee) - l.sole * Math.cos(pitch) - Math.max(2.4 * Math.sin(pitch), -.75 * Math.sin(pitch))); // lowest point of either shoe
+      if (l.pose) aim(l, va.copy(l.pose[0]).clone(), l.pose[1].clone());
+      else { const f = -s * (.38 + run * .3) * k + .04, e = .22 + .16 * k + run * .9 + Math.max(0, -s) * .2 * k; aim(l, V(l.s * .17, -Math.cos(f), Math.sin(f)), V(l.s * .02, -Math.cos(f + e), Math.sin(f + e))); }
+    }
+    const tw = Math.sin(w) * .07 * k, br = Math.sin(t * 1.5 + ph) * .012;
+    b.root.position.y = -low; b.root.rotation.set(0, tw, Math.sin(w * 1 + .4) * .02 * k); b.spine4.rotation.set(.03 * k + run * .1, -tw, 0); b.spine2.rotation.set(br + run * .05, -tw * .8, 0); b.spine.rotation.set(br, -tw * .5, 0);
+    b.neck.rotation.set(phone ? .2 : .04, 0, 0); b.head.rotation.set(phone ? .24 : .02 + Math.sin(t * .37 + ph) * .04, tw * .6 + (phone ? 0 : Math.sin(t * .43 + ph * 2) * .16), 0);
+  };
+  g.userData.anim(0, 0, 0, 0); walk = null; return g;
+}
