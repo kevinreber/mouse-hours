@@ -72,7 +72,7 @@ export function human(kind, { phone = false, tint, scale = 1 } = {}) {
   }
   let walk = null;
   g.userData.anim = (t, sp = 0, dt = 0, ph = 0) => {
-    const k = Math.min(sp / 5, 1), run = Math.min(Math.max(sp - 7, 0) / 4, 1), amp = (.4 + run * .16) * k; walk = (walk ?? ph) + sp * dt * (.37 - run * .08) / scale; const w = walk; let low = 9;
+    const k = Math.min(sp / 5, 1), run = Math.min(Math.max(sp - 7, 0) / 4, 1), amp = (.4 + run * .16) * k; walk = (walk ?? ph) + sp * dt * (.37 - run * .08) / scale; const w = g.userData.walk = walk; let low = 9;
     for (const l of legs) {
       const p = w + (l.s > 0 ? Math.PI : 0), s = Math.sin(p), c = Math.cos(p), hip = -s * amp - .05 * k, knee = (Math.max(0, Math.cos(p - .15)) ** 1.4 * (.9 + run * .5) + .07) * k;
       l.rotation.x = hip; l.userData.k.rotation.x = knee;
