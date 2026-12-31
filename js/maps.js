@@ -16,7 +16,7 @@ function hole(B, x, y, z, ry, size = 1.2, warm = '#ffb25a') {
 function room(B, x0, x1, z0, z1, h, wall, ceil = 'plaster:#cfc4b4') {
   const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   B.box(wall, cx, 0, z0 - 1, w + 4, h, 2).box(wall, cx, 0, z1 + 1, w + 4, h, 2).box(wall, x0 - 1, 0, cz, 2, h, d).box(wall, x1 + 1, 0, cz, 2, h, d);
-  if (ceil) B.box(ceil, cx, h, cz, w + 4, 1, d + 4, { noShadow: 1 });
+  if (ceil) B.world.ceil = h; if (ceil) B.box(ceil, cx, h, cz, w + 4, 1, d + 4, { noShadow: 1 });
   B.world.bounds = [x0, x1, z0, z1];
 }
 const slab = (B, spec, x0, x1, z0, z1, y = 0, o = {}) => B.box(spec, (x0 + x1) / 2, y - .5, (z0 + z1) / 2, x1 - x0, .5, z1 - z0, { col: false, noShadow: 1, ...o });
@@ -206,14 +206,14 @@ export function apartment(B, G) {
   B.prop('plant.floor-tall', 51.8, 0, 35.8, { k: 1.15 }); W.add({ x: 51.8, z: 35.8, r: 2.1, y0: 0, y1: 5.4 }); B.prop('plant.floor-02', 3.4, 0, -36.2, { k: .9 }); W.add({ x: 3.4, z: -36.2, r: 2.2, y0: 0, y1: 4.6 }); B.prop('light.pendant-modern', -28, 21, 5, { fit: [5.6, 10, 5.6] });
   B.prop('chair.arm-modern', 51, 0, 9.5, { ry: -PI / 2 - .25 }); W.add({ x0: 47, x1: 55, y0: 4.2, y1: 6.2, z0: 5.6, z1: 13.4 }); W.add({ x0: 52.6, x1: 55, y0: 6, y1: 12, z0: 5.6, z1: 13.4 })
   hole(B, -56, 0, 32.5, PI / 2, 1.35);
-  const guy = human('giant', { phone: true }); const torch = new THREE.SpotLight('#dff0ff', 240, 48, .5, .55, 1); torch.position.set(2.5, 14, 2); torch.target.position.set(1, 0, 15); guy.add(torch, torch.target);
+  const guy = human('giant', { phone: true });
   const items = scatter(W, 5, 34, [[-54, -8, -29, 38], [-4, 54, -28, 38], [-54, -12, -39, -31.5, 12], [-40, -16, -2, 12, 10]], ['crumb', 'crumb', 'cereal', 'cereal', 'peanut', 'grape', 'popcorn', 'candy']);
   items.push({ type: 'cheddar', id: 'cheddar', x: -19.4, y: 11.4, z: -35 }, { type: 'strawberry', id: 'strawberry', x: -23.4, y: 9.76, z: 7.8 }, { type: 'heel', id: 'heel', x: 24, y: 6.15, z: 7 }, { type: 'star', id: 'star', x: 52, y: 26.1, z: -6 }, { type: 'harmonica', id: 'harmonica', x: 28, y: 0, z: 34 }, { type: 'heart', x: -45, y: 0, z: -34 }, { type: 'heart', x: 38, y: 0, z: 33 }, ...shinies('apt', [[-52, 11.05, -34], [-5.5, 24.8, -34], [27, 6.9, 31], [53.5, .2, 12], [-32, 0, -34]]));
   return {
     title: 'Apartment 4B', sub: 'The giant is still awake', bg: '#0d0a10', fog: [70, 190], hemi: ['#ffcf9e', '#40303a', .17], sun: ['#ffe0b4', 6, [-24, 36, 19]], env: .045, lamps: .42, look: { ex: .82, dark: 2.2, dust: .011, sat: .56 }, music: 'sneak',
     spawn: { default: [-53.4, 32.5, PI / 2] }, exits: [{ to: 'burrow', x: -56, y: 0, z: 32.5, r: 1.7, label: 'Slip back behind the wall', from: 'apartment' }], npcs: [], items,
     traps: [[-12, -26], [-50, 6], [6, 30], [31, -28.5], [-44, 34]],
-    hunters: [{ name: 'The Giant', mesh: guy, path: [[-46, -20], [-8, -20], [-2, 22], [-46, 24.5], [-49, -4]], speed: 6.5, chase: 10.5, sight: 40, fov: .75, eye: 18, r: 2, h: 22, reach: 3, dmg: 1, hear: 18, human: 1, bark: ['Is that a MOUSE?!', 'Not again. NOT AGAIN.', 'Honey, get the broom!'] }],
+    hunters: [{ name: 'The Giant', mesh: guy, path: [[-46, -20], [-8, -20], [-2, 22], [34, 20.5, 36, 32], [-4, 23], [-28, 24, -28, 6], [-46, 24.5], [-49, -4]], speed: 6.5, chase: 10.5, night: .2, sight: 40, fov: .75, eye: 18, r: 2, h: 22, reach: 3, dmg: 1, hear: 18, human: 1, bark: ['Is that a MOUSE?!', 'Not again. NOT AGAIN.', 'I HAVE A BROOM.'], lostSay: ['I know you\'re in here.', 'Come out, come out.', 'Under there, are you?'] }],
     roomba: { mesh: roomba(), x: 10, z: 18, a: .7, area: [-2, 48, -26, 25] },
     update(t) { const f = .75 + .25 * Math.sin(t * 5.1) * Math.sin(t * 1.7); tvL.intensity = 90 * f; tv.material.color.setScalar(.75 + .25 * f); },
   };
@@ -308,7 +308,7 @@ export function alley(B, G) {
       { id: 'filbert', name: 'Filbert', tribe: 'squirrels', x: 11, y: 3, z: 33.4, ry: -1.4, show: () => !S.flags.filbert, mesh: rodent({ back: '#8a5a34', belly: '#f0dcc0', tail: 'bushy', sit: .9, scale: 1.25, gear: ['scarf=#e8a42c'] }) },
       { id: 'thugA', name: 'Two-Tone', tribe: 'rats', x: -8, y: .5, z: -50, ry: .6, mesh: rodent({ back: '#5a4e48', belly: '#857870', fat: 1.2, scale: 1.6, sit: .7, ear: .8, gear: ['scarf=#d8352a'] }) },
     ], items,
-    hunters: vis ? [0, 1].map(i => ({ name: 'Heap guard', mesh: thug(i), path: i ? [[12, -30], [-10, -24], [6, -2], [10, -26]] : [[-6, 40], [8, 22], [-4, 4], [-8, 26]], speed: 5.5, chase: 11.5, sight: 26, fov: .8, eye: 1.6, r: .7, h: 1.6, reach: 1.8, dmg: 1, hear: 14, rat: 1, bark: ['Ay! Toll-dodger!', 'Get back here, crumb!', 'Boss! We got a sneaker!'] })) : [],
+    hunters: vis ? [0, 1].map(i => ({ name: 'Heap guard', mesh: thug(i), path: i ? [[12, -30], [-10, -24], [6, -2], [10, -26]] : [[-6, 40], [8, 22], [-4, 4], [-8, 26]], speed: 5.5, chase: 11.5, sight: 26, fov: .8, eye: 1.6, r: .7, h: 1.6, reach: 1.8, dmg: 1, hear: 14, night: .4, rat: 1, bark: ['Ay! Toll-dodger!', 'Get back here, crumb!', 'Boss! We got a sneaker!'] })) : [],
   };
 }
 
@@ -409,7 +409,7 @@ export function bodega(B, G) {
   return {
     title: 'Lucky 7 Deli', sub: 'Open 24 hours. So is the cat.', bg: '#0f0d12', fog: [70, 190], hemi: dark ? ['#8fa4e0', '#2a2430', .2] : ['#fff0d4', '#5a4a40', .2], sun: [dark ? '#9fb4f0' : '#fff0d0', dark ? 1.1 : 4.4, [18, 38, 12]], env: dark ? .04 : .06, lamps: dark ? .8 : .5, look: { ex: .92, dark: 1.9, dust: .0099, sat: .6 }, music: 'heist', dark,
     spawn: { default: [-41.5, 29, PI / 2] }, exits: [{ to: 'street', x: -45, y: 0, z: 29, r: 2.2, label: 'Out through the cellar hatch', from: 'bodega' }], npcs: [], items, traps: [[-32, -12], [8, 30], [28, -14]],
-    hunters: [{ name: 'Papaya', mesh: cat(), path: [[-32, -17], [28, -17], [28, 28], [8, 27], [8, -16], [-12, -16], [-12, 27], [-32, 25]], speed: 6.5, chase: 14.5, sight: dark ? 24 : 40, fov: .95, eye: 4.6, r: 1.5, h: 5, reach: 3.6, dmg: 1, hear: 20, cat: 1, bark: ['Mrrrow.', 'Papaya has seen you.', 'The bell on her collar goes quiet.'] }],
+    hunters: [{ name: 'Papaya', mesh: cat(), path: [[-32, -17], [28, -17], [28, 28], [8, 27], [8, -16], [-12, -16], [-12, 27], [-32, 25]], speed: 6.5, chase: 14.5, sight: dark ? 24 : 40, fov: .95, eye: 4.6, r: 1.5, h: 5, reach: 3.6, dmg: 1, hear: 20, night: .45, cat: 1, bark: ['Mrrrow.', 'Papaya has seen you.', 'The bell on her collar goes quiet.'] }],
   };
 }
 export const MAPS = { burrow, apartment, street, alley, park, subway, bodega };

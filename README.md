@@ -21,6 +21,8 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | File | What it holds |
 | --- | --- |
 | `js/main.js` | Game loop, player movement, dangers, HUD, saving |
+| `js/shade.js` | How well lit Pip is, and how much of its sight a hunter keeps in the dark |
+| `js/giant.js` | The giant's stomp, broom, phone light and searching under furniture |
 | `js/maps.js` | The seven places |
 | `js/story.js` | Quests, trades and dialogue |
 | `js/critters.js` | Animals |
@@ -39,6 +41,12 @@ One unit is about 8 cm.
 The light in each place is set at the bottom of its function in `js/maps.js`: `sun` is the one hard light, `hemi`, `env` and `lamps` fill the shade, and `look` holds exposure (`ex`), how far Pip's eyes adjust in the dark (`dark`), dust in the light (`dust`) and colour strength (`sat`). Settings > Graphics > Low turns off everything in `js/look.js` except the lighting.
 
 A new furniture model goes in `assets/models/`, in the `NEED` list in `js/assets.js` for each place that uses it, and in `assets/CREDITS.md`. Check that its licence allows use in a public repository.
+
+## Hiding
+
+Hunters see you by the light you stand in. `Shade` in `js/shade.js` adds up the place's `sun` and every lamp that can reach Pip, compared with open floor in the same place, so any lamp you add with `B.light` counts on its own. The bar under the eye shows the result. A hunter's `night` in `js/maps.js` is the share of its sight it keeps in full darkness. Noise never gives you away by itself: it brings a hunter over to look. The giant's phone light cancels the dark wherever it falls.
+
+A stop on a hunter's `path` can carry a second point, `[x, z, lookX, lookZ]`: the giant stops there and looks under whatever stands at that point.
 
 ## Making changes
 
