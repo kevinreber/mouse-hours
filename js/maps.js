@@ -1,0 +1,362 @@
+// The seven places. Each function fills a Builder and returns spawn points, exits, characters, items and dangers.
+import { THREE, Builder, rng, lerp, canvasTex, halo } from './core.js';
+import { rodent, pigeon, cat, human, car, roomba, hawk } from './critters.js';
+import { itemMesh } from './items.js';
+
+const PI = Math.PI;
+const HOLE = (() => { const s = new THREE.Shape(); s.moveTo(-1, 0); s.lineTo(-1, 1.1); s.absarc(0, 1.1, 1, PI, 0, true); s.lineTo(1, 0); return s; })();
+// ry faces out of the wall
+function hole(B, x, y, z, ry, size = 1.2, warm = '#ffb25a') {
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(HOLE, 20), new THREE.MeshBasicMaterial({ color: '#1a0d08' })); m.scale.setScalar(size); m.position.set(x, y, z); m.rotation.y = ry; m.translateZ(.05); B.scene.add(m);
+  const g = new THREE.Mesh(new THREE.TorusGeometry(1.04, .1, 8, 24, PI), new THREE.MeshStandardMaterial({ color: '#7a4a28', roughness: 1 })); g.scale.setScalar(size); g.position.set(x, y + 1.1 * size, z); g.rotation.y = ry; g.translateZ(.08); B.scene.add(g);
+  const h = halo(warm, 6 * size, .55); h.position.set(x, y + size, z); h.position.x += Math.sin(ry) * .5; h.position.z += Math.cos(ry) * .5; B.scene.add(h);
+}
+function room(B, x0, x1, z0, z1, h, wall, ceil = 'plaster:#cfc4b4') {
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  B.box(wall, cx, 0, z0 - 1, w + 4, h, 2).box(wall, cx, 0, z1 + 1, w + 4, h, 2).box(wall, x0 - 1, 0, cz, 2, h, d).box(wall, x1 + 1, 0, cz, 2, h, d);
+  if (ceil) B.box(ceil, cx, h, cz, w + 4, 1, d + 4, { noShadow: 1 });
+  B.world.bounds = [x0, x1, z0, z1];
+}
+const slab = (B, spec, x0, x1, z0, z1, y = 0, o = {}) => B.box(spec, (x0 + x1) / 2, y - .5, (z0 + z1) / 2, x1 - x0, .5, z1 - z0, { col: false, noShadow: 1, ...o });
+function trashBag(B, x, z, s = 3, y = 0, c = '#17181c') {
+  B.geo('gloss:' + c, new THREE.IcosahedronGeometry(s, 2), x, y + s * .72, z, { s: [1, .8, .95], ry: x * 3 + z }).geo('gloss:' + c, new THREE.ConeGeometry(s * .32, s * .6, 7), x, y + s * 1.62, z, { rz: .3 });
+  B.world.add({ x, z, r: s * .86, y0: y, y1: y + s * 1.4, climb: 1 });
+}
+function snowPile(B, x, z, r, y = 0) { B.geo('snow', new THREE.SphereGeometry(r, 18, 8, 0, 7, 0, 1.57), x, y - .02, z, { s: [1, .22, .8], ry: x }); }
+function lamp(B, x, z, y = 0, light = true, h = 34) {
+  B.cyl('metal:#2c3a36', x, y, z, .7, h, { rt: .45 }).cyl('metal:#2c3a36', x, y, z, 1.6, 2.4, { rt: 1 }).ball('glow:#ffe2ac', x, y + h + 1.2, z, 1.7);
+  if (light) B.light('#ffb765', x, y + h - 1, z, 260, 95, 17); else B.halo('#ffb765', x, y + h + 1, z, 17);
+}
+function facade(B, x0, x1, z, dir, c, h, seed, o = {}) {
+  const r = rng(seed), w = x1 - x0, cx = (x0 + x1) / 2; B.box('brick:' + c, cx, 0, z - dir * 3, w, h, 6);
+  const n = Math.max(2, Math.floor(w / 13)), sx = w / n;
+  for (let y = o.from || 22; y < h - 12; y += 19) for (let i = 0; i < n; i++) {
+    const x = x0 + sx * (i + .5), lit = r() < .42, col = lit ? ['#ffcf83', '#ffb65c', '#ffe3b0', '#9fc4e8'][r() * 4 | 0] : '#141a26';
+    B.box((lit ? 'glow:' : 'gloss:') + col, x, y, z + .05 * dir, 6, 10, .3, { col: false }).box('concrete:#c9beb0', x, y - 1, z + .4 * dir, 7.4, 1, 1.4, { col: false }).box('concrete:#c9beb0', x, y + 10, z + .3 * dir, 7.4, 1.3, 1, { col: false });
+    B.box('matte:#241d1c', x, y + 4.8, z + .35 * dir, 6, .4, .3, { col: false }).box('matte:#241d1c', x, y, z + .3 * dir, .35, 10, .3, { col: false });
+  }
+  B.box('concrete:#a89a8a', cx, h - 2.5, z + .8 * dir, w, 3.5, 2.4, { col: false }).box('concrete:#8f8378', cx, 0, z + .3 * dir, w, 3, .8, { col: false });
+}
+function fireEscape(B, x, z, dir, w = 16) { for (let y = 20; y < 78; y += 19) { B.box('metal:#1f1d20', x, y, z + dir * 2.6, w, .5, 5, { col: false }); for (let i = 0; i <= 8; i++) B.box('metal:#1f1d20', x - w / 2 + i * w / 8, y, z + dir * 5, .25, 5, .25, { col: false }); B.box('metal:#1f1d20', x, y + 5, z + dir * 5, w, .3, .3, { col: false }); B.geo('metal:#1f1d20', new THREE.BoxGeometry(.6, 21, 1.6), x, y + 9.5, z + dir * 2.6, { rz: .55 }); } }
+function carton(B, x, y, z, w, h, d, o = {}) { B.box('card', x, y, z, w, h, d, { climb: 1, ...o }); B.box('matte:#d9bd8c', x, y + h, z, w * .16, .04, d, { col: false, ry: o.ry }); }
+// food scattered over surfaces; areas are [x0,x1,z0,z1,maxY]
+export function scatter(world, seed, n, areas, types) {
+  const r = rng(seed), out = []; let guard = 0;
+  while (out.length < n && guard++ < n * 30) { const a = areas[out.length % areas.length], x = lerp(a[0], a[1], r()), z = lerp(a[2], a[3], r()), y = world.ground(x, z, a[4] ?? 2, .3); if (world.inside(x, y, z, .5)) continue; out.push({ type: types[r() * types.length | 0], x, y, z }); }
+  return out;
+}
+const shinies = (map, ps) => ps.map((p, i) => ({ type: 'shiny', id: `${map}-s${i}`, x: p[0], y: p[1], z: p[2], i }));
+const person = human;
+
+/* ============ the burrow ============ */
+export function burrow(B, G) {
+  const W = B.world, S = G.S; room(B, -15, 15, -11, 11, 10, 'grain:#8a6242', 'grain:#6e4c33'); slab(B, 'grain:#a87a4e', -15, 15, -11, 11);
+  for (let x = -15; x <= 15; x += 7.5) { B.box('grain:#a2744a', x, 0, -10.6, 1.1, 10, .8, { col: false }).box('grain:#a2744a', x, 0, 10.6, 1.1, 10, .8, { col: false }).box('grain:#8f6641', x, 9.2, 0, 1, .8, 22, { col: false }); }
+  for (let i = 0; i < 16; i++) B.ball('matte:' + ['#f2a7b4', '#ee93a5', '#f6bcc5'][i % 3], -14.4 + (i % 8) * .75, .5 + (i / 8 | 0) * 1 + Math.sin(i * 5) * .3, 9.6 + Math.sin(i * 3) * .5, 1.1); W.add({ x0: -15, x1: -8, y0: 0, y1: 2, z0: 8.6, z1: 11 });
+  // sardine-tin bed, matchbox drawers, spool stools, ruler table
+  B.box('metal:#9fb4c4', -11, 0, -8.2, 5.4, 1, 3.2, { round: .5 }).box('fabric:#d8352a', -11.4, .8, -8.2, 4.2, .5, 2.8, { col: false, round: .24 }).ball('fabric:#fff1da', -9.1, 1.25, -8.2, .7, { s: [.7, .45, 1.3] }); B.sign('SARDINES', -11, .55, -6.56, 3.8, .7, { fg: '#d8352a' });
+  for (let i = 0; i < 4; i++) { B.box('card:#e8b96a', -4.6, i * 1.05, -9.6, 3, 1, 2, i ? { col: false } : {}); B.box('matte:#c43a2c', -4.6, i * 1.05 + .12, -8.58, 2.6, .76, .06, { col: false }); B.ball('metal:#f2c230', -4.6, i * 1.05 + .5, -8.5, .12); } W.add({ x0: -6.1, x1: -3.1, y0: 0, y1: 4.2, z0: -10.6, z1: -8.6 });
+  B.box('grain:#e8c98a', 1.5, 1.35, 1.6, 12, .28, 2.9); for (const x of [-3.2, 6.2]) B.cyl('grain:#c89a60', x, 0, 1.6, .75, 1.35);
+  for (let i = 0; i < 24; i++) B.box('matte:#4a2a18', -4.2 + i * .5, 1.63, .3, .05, .015, i % 4 ? .3 : .6, { col: false });
+  for (const [x, z, c] of [[-1.6, 4.2, '#d8352a'], [1.6, 4.3, '#2f7f8c'], [4.8, 4.2, '#e8a42c'], [0, -1, '#6a8a3c'], [3.4, -1, '#9a4a86']]) { B.cyl('fabric:' + c, x, .12, z, .55, .7).cyl('grain:#d9b483', x, 0, z, .72, .14, { col: false }).cyl('grain:#d9b483', x, .8, z, .72, .14); }
+  for (const [x, z] of [[-1.6, 2.3], [1.6, 2.3], [4.8, 2.3], [0, .9], [3.4, .9]]) B.cyl('metal:#d9503f', x, 1.63, z, .42, .08, { col: false, seg: 16 });
+  // Bodkin's workbench: a domino box, a pencil sharpener, a watch
+  B.box('gloss:#24262c', 11.6, 0, -8.4, 5, 1.8, 2.6).box('metal:#b9c2ca', 10.2, 1.8, -8.6, 1, .9, .8, { col: false }).cyl('gloss:#f4ead2', 12.6, 1.8, -8.8, .75, .22, { col: false }).cyl('metal:#d9b04a', 12.6, 1.78, -8.8, .85, .2, { col: false });
+  for (let i = 0; i < 3; i++) B.ball('matte:#fff', 10.6 + i, 1, -7.08, .16, { s: [1, 1, .2] });
+  B.box('grain:#e8b24a', 14.2, 0, -5, .7, 7.4, .7, { col: false }); B.geo('grain:#f0d6a6', new THREE.ConeGeometry(.5, 1, 6), 14.2, 7.9, -5); // pencil
+  B.sign("BODKIN'S FIXES", 11.6, 4.7, -10.05, 5.6, .95, { fg: '#ffe7b0', bg: '#7a2320' });
+  // stamps as paintings, thread rug, cup bath
+  for (const [x, c, t] of [[-11, '#2f6f86', 'QUEENS'], [-7.2, '#b8432f', 'AIR MAIL'], [2, '#4b7a48', 'PARKS'], [5, '#8a5a92', '32¢']]) { B.box('matte:#fbf3e2', x, 4.5, -10.4, 2.4, 2.9, .1, { col: false }); B.sign(t, x, 6, -10.3, 2, 2.4, { bg: c, fg: '#fff3d9' }); }
+  for (let i = 4; i > 0; i--) B.cyl('fabric:' + ['#d8352a', '#f0c050', '#2f7f8c', '#efe2c8'][i - 1], 1.5, .005 * (5 - i), 1.7, i * 1.9, .012, { col: false, seg: 40, noShadow: 1 });
+  B.cyl('gloss:#e9f0f2', -12, 0, 2, 1.5, 1.7, { rt: 1.9 }).cyl('gloss:#7fb7c9', -12, 1.62, 2, 1.7, .1, { col: false }); B.geo('gloss:#e9f0f2', new THREE.TorusGeometry(.6, .16, 10, 20), -10, 1, 2);
+  // birthday-candle hearth and fairy lights
+  for (const [x, z, c] of [[-14, -3, '#f7a8c0'], [-14.1, -1.9, '#9ad0e8'], [8, -9.8, '#ffe08a']]) { B.cyl('satin:' + c, x, 0, z, .22, 2.6, { seg: 10 }).ball('glow:#ffd98a', x, 2.95, z, .15, { s: [1, 2, 1] }); B.halo('#ffb14a', x, 3, z, 4, .55); }
+  const fl = []; for (let i = 0; i <= 44; i++) { const a = i / 44, x = -14 + 28 * a, y = 8.6 - Math.abs(Math.sin(a * PI * 4)) * 1.3; fl.push([x, y, -9.6]); if (i % 2) { const c = ['#ffcf5a', '#ff6a4a', '#7fd6c2', '#ffe9b8'][i % 4]; B.ball('glow:' + c, x, y - .18, -9.6, .13); if (i % 4 === 1) B.halo(c, x, y - .2, -9.5, 1.9, .5); } } B.cable('matte:#2c4030', fl, .035);
+  const f2 = []; for (let i = 0; i <= 30; i++) { const a = i / 30, z = -9 + 18 * a, y = 8.4 - Math.abs(Math.sin(a * PI * 3)) * 1.2; f2.push([14.5, y, z]); if (i % 2) { B.ball('glow:#ffcf5a', 14.5, y - .18, z, .13); B.halo('#ffb14a', 14.3, y - .2, z, 1.7, .4); } } B.cable('matte:#2c4030', f2, .035);
+  B.light('#ffab55', -7, 6, -2, 24, 34); B.light('#ffbd70', 8, 6.4, 1, 24, 34);
+  hole(B, -15, 0, -5.5, PI / 2, 1.5); hole(B, 15, 0, 4, -PI / 2, 1.6, '#8fb8ff');
+  B.sign('4B', -14.9, 4.2, -5.5, 1.6, 1, { ry: PI / 2, bg: '#24495a' }); B.sign('OUTSIDE', 14.9, 4.5, 4, 3, .9, { ry: -PI / 2, bg: '#24495a' });
+  // the feast fills up as dishes come home
+  const dishes = [['cheddar', -2.9], ['strawberry', -1.5], ['heel', 0], ['bagel', 1.9], ['chestnuts', 3.6], ['churro', 5.2], ['manchego', 7]].filter(d => S.flags['dish_' + d[0]]);
+  for (const [t, x] of dishes) { const m = itemMesh(t); m.scale.setScalar(t === 'manchego' ? .75 : .7); m.position.set(x, 1.63, 1.6); if (t === 'churro') m.rotation.y = 1.4; B.scene.add(m); }
+  const N = [
+    { id: 'mama', name: 'Mama Brie', tribe: 'mice', x: -3.6, y: 0, z: -4.6, ry: .3, mesh: rodent({ back: '#b08a68', sit: .75, fat: 1.12, gear: ['apron'], scale: 1.25 }) },
+    { id: 'gouda', name: 'Grandpa Gouda', tribe: 'mice', x: -7.6, y: 0, z: 4.4, ry: 1.2, mesh: rodent({ back: '#b9b4ae', belly: '#f1ece4', sit: .8, gear: ['glasses', 'scarf=#2f7f8c'], scale: 1.15 }) },
+    { id: 'nib', name: 'Nib', tribe: 'mice', x: 7.4, y: 0, z: 7.4, ry: -2.4, mesh: rodent({ back: '#9a7f6c', scale: .72, ear: 1.3, sit: .6, gear: ['bow'] }) },
+    { id: 'bodkin', name: 'Bodkin', tribe: 'mice', x: 9.4, y: 0, z: -5.6, ry: -.6, mesh: rodent({ back: '#5d5452', belly: '#b7aaa0', sit: .75, gear: ['thimble'], scale: 1.2 }) },
+  ];
+  if (S.flags.ended) { // the whole neighbourhood came to dinner
+    if (S.rep.rats >= 2) N.push({ id: 'g1', name: 'Don Provolone', tribe: 'rats', x: 9.6, y: 0, z: 1.6, ry: -1.57, mesh: rodent({ back: '#4a4442', belly: '#8d8078', fat: 1.35, scale: 1.7, sit: .8, ear: .8, gear: ['fedora', 'chain'] }) });
+    if (S.rep.squirrels >= 2) N.push({ id: 'g2', name: 'Madame Chestnut', tribe: 'squirrels', x: 3.6, y: 0, z: -2.6, ry: 0, mesh: rodent({ back: '#7d7a78', belly: '#efe9e0', tail: 'bushy', sit: .9, scale: 1.6, gear: ['pearls'] }) });
+    if (S.rep.pigeons >= 2) N.push({ id: 'g3', name: 'Duchess', tribe: 'pigeons', x: 0, y: 0, z: 6.6, ry: PI, mesh: pigeon({ gear: ['pearls'] }) });
+    if (S.flags.rosie_love) N.push({ id: 'g4', name: 'Rosie and Knuckles', tribe: 'rats', x: 5, y: 0, z: 6.8, ry: PI, mesh: rodent({ back: '#7a4a3c', belly: '#c9a08e', scale: 1.4, sit: .8, gear: ['headset'] }) });
+  }
+  return {
+    title: 'The Baseboard', sub: 'Home, behind the wall of 4B', bg: '#1c0f0a', fog: [30, 90], hemi: ['#ffdcae', '#5a3426', 1.05], sun: ['#ffd9a0', 1.1, [6, 18, 8]], env: .35,
+    spawn: { start: [-1.8, -.6, PI * 1.12], apartment: [-12.6, -5.5, PI / 2], street: [12.6, 4, -PI / 2], default: [1, 7.6, PI] },
+    exits: [{ to: 'apartment', x: -15, y: 0, z: -5.5, r: 1.4, label: 'Squeeze into Apartment 4B', from: 'burrow' }, { to: 'street', x: 15, y: 0, z: 4, r: 1.4, label: 'Head out to Mulberry Street', from: 'burrow', lock: () => S.stage < 3 && 'Mama wants you home until the larder is full.' }],
+    npcs: N, items: scatter(W, 21, 4, [[-9, 10, 4.5, 8]], ['crumb']), safe: true, music: 'home',
+  };
+}
+
+/* ============ apartment 4B ============ */
+export function apartment(B, G) {
+  const W = B.world, S = G.S; room(B, -56, 56, -40, 40, 31, 'plaster:#c9a27e'); slab(B, 'tile', -56, -6, -40, 40); slab(B, 'wood', -6, 56, -40, 40); B.box('metal:#c79a4a', -6, 0, 0, 1, .12, 80, { col: false });
+  for (const [x, z, w, d] of [[0, -39.8, 112, .5], [0, 39.8, 112, .5], [-55.8, 0, .5, 80], [55.8, 0, .5, 80]]) B.box('satin:#f1e6d4', x, 0, z, w, 2.6, d, { col: false });
+  // kitchen run
+  const cab = (x0, x1) => { const w = x1 - x0, cx = (x0 + x1) / 2; B.box('satin:#2f6b6c', cx, 1.15, -35.5, w, 9.3, 8.6); const n = Math.round(w / 6); for (let i = 0; i < n; i++) { const x = x0 + (i + .5) * w / n; B.box('satin:#3a7f7f', x, 1.7, -31.1, w / n - .5, 8.2, .3, { col: false, round: .12 }).ball('metal:#e0b650', x + w / n * .32, 7.6, -30.7, .28); } B.box('marble', cx, 10.45, -35.2, w, .6, 9.9); };
+  cab(-56, -35); cab(-25, -11);
+  B.box('satin:#efeae0', -30, 1.15, -35.4, 9.8, 9.6, 8.9).box('gloss:#15161a', -30, 3, -30.85, 7.6, 4.6, .2, { col: false }).box('gloss:#1b1c20', -30, 10.75, -35.3, 9.8, .3, 9).cyl('metal:#d6dade', -34, 8.7, -30.2, .22, 8, { rz: 0, col: false, ry: 0, h: 1 });
+  for (const [x, z] of [[-32.4, -33], [-27.6, -33], [-32.4, -37.4], [-27.6, -37.4]]) B.geo('matte:#38393e', new THREE.TorusGeometry(1.3, .18, 8, 24), x, 11.15, z, { rx: PI / 2 });
+  for (let i = 0; i < 4; i++) B.geo('metal:#d9503f', new THREE.CylinderGeometry(.4, .4, .4, 14), -33 + i * 2, 9.6, -30.8, { rx: PI / 2 });
+  B.cyl('gloss:#d8352a', -27.6, 11.2, -37, 1.5, 2.4, { rt: 1.7 }).cyl('gloss:#d8352a', -27.6, 13.6, -37, 1.7, .3, { rt: .3, col: false });
+  B.box('fabric:#f3e4c4', -22, .25, -30.05, 3.4, 10.9, .45, { climb: 1 }); for (let i = 0; i < 4; i++) B.box('fabric:#d8352a', -22, .9 + i * .6, -29.8, 3.4, .28, .04, { col: false }); // the climbable dish towel
+  B.box('metal:#aeb6bd', -45, 10.7, -35, 8, .4, 6, { col: false }).box('gloss:#3a4046', -45, 10.8, -35, 7, .35, 5, { col: false }).cyl('metal:#d8dde2', -45, 11, -38.4, .35, 4, { col: false }).geo('metal:#d8dde2', new THREE.TorusGeometry(1.4, .3, 8, 18, PI), -45, 15, -37, { ry: PI / 2 });
+  B.box('grain:#c58f52', -19, 11.05, -34.6, 5.4, .35, 4).box('metal:#dfe4e8', -17.4, 11.42, -33.2, 3.4, .06, .7, { col: false }).box('matte:#28211f', -14.9, 11.42, -33.2, 1.9, .3, .6, { col: false });
+  B.box('metal:#d6dade', -14, 11.05, -37.4, 4.2, 3, 2.6, { round: .7 }).box('matte:#141414', -14, 14.02, -37.4, 3, .06, .5, { col: false });
+  for (const [x, c] of [[-39.5, '#e8b04a'], [-37.5, '#c9583c']]) B.cyl('gloss:' + c, x, 11.05, -37.6, .8, 2.2);
+  B.box('subtile', -30, 11, -39.85, 52, 8, .2, { col: false }); for (const x of [-52, -24, -16]) B.box('satin:#2f6b6c', x, 19, -37.2, 7.6, 10, 5.4).ball('metal:#e0b650', x + 2.8, 20.4, -34.4, .28);
+  // window over the sink
+  const city = canvasTex(1024, 768, (g, w, h) => { const a = g.createLinearGradient(0, 0, 0, h); a.addColorStop(0, '#141b3c'); a.addColorStop(1, '#7a4a62'); g.fillStyle = a; g.fillRect(0, 0, w, h); const r = rng(31); g.fillStyle = '#fff'; for (let i = 0; i < 70; i++) g.fillRect(r() * w, r() * h * .5, 2, 2); g.fillStyle = '#fbeec2'; g.beginPath(); g.arc(790, 130, 44, 0, 7); g.fill(); for (let L = 0; L < 2; L++) for (let i = 0; i < 12; i++) { const bw = 70 + r() * 60, bh = 200 + r() * 330 - L * 90, x = i * 90 - 20 + L * 30; g.fillStyle = L ? '#1a1526' : '#2c2540'; g.fillRect(x, h - bh, bw, bh); for (let yy = h - bh + 16; yy < h; yy += 26) for (let xx = x + 10; xx < x + bw - 12; xx += 20) if (r() < .4) { g.fillStyle = r() < .8 ? '#ffcf83' : '#a9d0f0'; g.fillRect(xx, yy, 9, 13); } } }, false);
+  B.panel(city, -39, 23, -39.6, 13, 12, { glow: 1 }); for (const [x, y, w, h] of [[-39, 16.4, 15, 1], [-39, 29, 15, 1], [-46, 17, 1, 12], [-32, 17, 1, 12], [-39, 17, .5, 12]]) B.box('satin:#f1e6d4', x, y, -39.4, w, h, 1, { col: false }); B.box('satin:#f1e6d4', -39, 22.7, -39.4, 13, .5, .8, { col: false });
+  // fridge
+  B.box('satin:#efe7d6', -5.5, .8, -34.6, 10, 24, 10.4, { round: .9 }).box('matte:#4a433b', -5.5, 17, -29.35, 9.6, .25, .1, { col: false }).box('metal:#d6dade', -9.3, 9.5, -29, .5, 6, .6, { col: false }).box('metal:#d6dade', -9.3, 18.5, -29, .5, 3.4, .6, { col: false });
+  B.box('fabric:#c9583c', -2, .3, -29.1, 3, 24.7, .4, { climb: 1 }).box('fabric:#f0c050', -2, 2, -28.88, 3, .8, .05, { col: false }); // apron on the fridge
+  B.sign('PEST CONTROL\nFRIDAY!!', -4.6, 13.6, -29.33, 4.6, 3.4, { bg: '#ffe46a', fg: '#b3201a', rz: -.06 }); B.sign('milk\neggs\nMOUSE TRAPS', -5.8, 20.4, -29.33, 3.6, 3.6, { bg: '#fffaf0', fg: '#26406a', rz: .05 });
+  // table with a runner you can climb
+  B.box('grain:#9a5f34', -28, 9, 5, 27, .7, 16); for (const [x, z] of [[-40, -1.6], [-16, -1.6], [-40, 11.6], [-16, 11.6]]) B.box('grain:#83502b', x, 0, z, 1.1, 9, 1.1);
+  B.box('fabric:#c23a30', -28, 9.7, 5, 27.6, .06, 6).box('fabric:#c23a30', -14.2, .5, 5, .4, 9.25, 6, { climb: 1 }).box('fabric:#c23a30', -41.8, .5, 5, .4, 9.25, 6, { climb: 1 }); for (const x of [-13.98, -42.02]) for (let i = 0; i < 5; i++) B.box('fabric:#f0c050', x, .55, 2.6 + i * 1.2, .05, 1, .5, { col: false });
+  B.cyl('gloss:#e9f0f2', -28, 9.76, 5, 1.6, .3).cyl('gloss:#2f7f8c', -28, 10, 5, 1.6, 1.7, { rt: 3, open: 1, col: false }); W.add({ x: -28, z: 5, r: 2.7, y0: 9.76, y1: 11.7 }); for (const [x, y, z, c] of [[-29, 12, 5, '#d8352a'], [-27, 12, 4.4, '#e8a42c'], [-27.8, 12, 6.2, '#7aa03c'], [-28, 13, 5, '#d8352a']]) B.ball('gloss:' + c, x, y, z, 1.1);
+  for (const [x, z] of [[-20, 9.4], [-36, .8]]) B.cyl('gloss:#f4efe6', x, 9.76, z, 2, .2, { rt: 2.5 }); B.box('metal:#d6dade', -17, 9.76, 9.4, .3, .08, 3.4, { col: false }); B.cyl('glass:#d8ecf2', -22.5, 9.76, 1, .55, 2.6, { rt: .75 });
+  B.cyl('satin:#f5ecd6', -33.6, 9.76, 7.6, .5, 1.6).ball('glow:#ffdc90', -33.6, 11.75, 7.6, .16, { s: [1, 2.1, 1] }); B.light('#ffa64d', -33.6, 13, 7.6, 60, 34, 5);
+  const chair = (x, z, d) => { B.box('grain:#b57a45', x, 5.2, z, 6, .5, 5.6); for (const a of [-2.6, 2.6]) for (const b of [-2.4, 2.4]) B.box('grain:#a06a3a', x + a, 0, z + b, .55, 5.2, .55); for (const a of [-2.6, 0, 2.6]) B.box('grain:#a06a3a', x + a, 5.7, z + d * 2.5, .5, 7, .5, { col: false }); B.box('grain:#b57a45', x, 11, z + d * 2.5, 6, 1.7, .6); W.add({ x0: x - 3, x1: x + 3, y0: 5.7, y1: 11, z0: z + d * 2.5 - .3, z1: z + d * 2.5 + .3 }); };
+  chair(-34, -6.6, -1); chair(-22, -6.6, -1); chair(-34, 16.6, 1); chair(-21, 18, 1);
+  B.cyl('metal:#aeb6bd', -51, 0, 22, 3, 8.4, { rt: 3.4 }); trashBag(B, -51, 14, 3.2); B.cyl('gloss:#7ba7c4', -13, 0, 34, 1.7, .8, { rt: 2.1, open: 1, col: false }).cyl('gloss:#6d4425', -13, 0, 34, 1.6, .5); // a bowl of kibble
+  // living room
+  B.box('rug', 27, 0, 7, 44, .16, 32, { round: .07 }); 
+  B.box('fabric:#356a72', 27, 1.7, 32, 32, 3.4, 11, { round: .8 }).box('fabric:#356a72', 27, 5, 36.6, 32, 8.6, 3.4, { round: 1.2 }); for (const x of [10.2, 43.8]) B.box('fabric:#2d5c64', x, 1.7, 32, 3.2, 7, 11.4, { round: 1.1 }); for (const x of [19.4, 34.6]) B.box('fabric:#3f7b84', x, 5.1, 31, 14.6, 1.7, 9, { round: .7 }); for (const [x, z] of [[12, 28], [42, 28], [12, 36], [42, 36]]) B.cyl('grain:#5a3620', x, 0, z, .5, 1.7);
+  B.box('fabric:#f0c050', 15, 6.9, 34, 4.6, 4.4, 1.6, { round: .75, rx: -.25, col: false }).box('fabric:#c9583c', 38, 6.9, 34, 4.6, 4.4, 1.6, { round: .75, rx: -.25, col: false }).box('fabric:#efe2c8', 27, .3, 26.1, 6, 6.6, .4, { climb: 1 });
+  B.box('grain:#7a4a28', 27, 5.4, 8, 20, .6, 10); for (const [x, z] of [[18, 4], [36, 4], [18, 12], [36, 12]]) B.box('grain:#6a3e20', x, 0, z, .8, 5.4, .8); // coffee table and its staircase of books
+  B.box('fabric:#f0c050', 16.8, .3, 8, .4, 5.8, 5, { climb: 1 }).box('fabric:#f0c050', 18.6, 6, 8, 3.6, .05, 5, { col: false }).box('fabric:#c9583c', 16.57, 1, 8, .04, .6, 5, { col: false });
+  [[41, 6.5, 2.55, '#c9583c'], [38.85, 9.4, 5.1, '#2f7f8c']].forEach(([x, z, h, c], i) => { for (let y = 0; y < h - .1; y += .85) B.box('satin:' + [c, '#efe2c8', '#5a4a72', '#e8a42c'][(y * 2 + i | 0) % 4], x + Math.sin(y * 9) * .1, y, z, 3.6, .82, 2.8, { col: false }); B.solid(x, 0, z, 3.6, h, 2.8); });
+  B.cyl('gloss:#f4efe6', 24, 6, 7, 1.6, .15, { rt: 2 }).cyl('gloss:#d8352a', 32, 6, 9.6, .9, 1.7).box('gloss:#1c1d22', 28, 6, 11, 1, .4, 3.6, { ry: .4, col: false });
+  B.box('grain:#6a4024', 24, 1.2, -36, 26, 5, 7).box('gloss:#0b0c10', 24, 7.4, -36.6, 24, 13.6, .9).cyl('gloss:#0b0c10', 24, 6.2, -36.6, 2, 1.3); for (const x of [13, 35]) B.box('grain:#4f2e18', x, 0, -36, 1, 1.2, 6);
+  const tv = B.panel(canvasTex(512, 288, (g, w, h) => { const a = g.createLinearGradient(0, 0, 0, h); a.addColorStop(0, '#25407c'); a.addColorStop(1, '#e57f58'); g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd45a'; g.beginPath(); g.arc(256, 150, 62, 0, 7); g.fill(); g.fillStyle = '#17203c'; for (let i = 0; i < 9; i++) g.fillRect(i * 60, 190 - (i * 53 % 60), 48, 120); g.fillStyle = '#fff'; g.font = '700 30px sans-serif'; g.fillText('NATURE AT NIGHT', 18, 272); }, false), 24, 14.2, -36.1, 23, 12.6, { glow: 1 });
+  const tvL = B.light('#7fb2ff', 24, 13, -28, 90, 46);
+  // bookcase with a curtain beside it
+  B.box('grain:#5c3820', 52, 0, -10, 7.6, .6, 20).box('grain:#5c3820', 55.6, 0, -10, .6, 26, 20); for (const z of [-20, 0]) B.box('grain:#5c3820', 52, 0, z, 7.6, 26, .6); const br = rng(77);
+  for (let i = 1; i <= 5; i++) { B.box('grain:#6b4428', 52, i * 5.2 - .5, -10, 7.6, .5, 19.6); if (i < 6) for (let z = -19.4; z < -1.4;) { const t = .6 + br() * .9, h = 2.8 + br() * 1.6; if (br() < .86) B.box('satin:' + ['#a8392c', '#2f6b6c', '#d99a34', '#3d4a7a', '#7a8f4a', '#e4d6bc', '#73406a'][br() * 7 | 0], 53, i * 5.2 - 5.2 + (i > 1 ? 0 : .6), z + t / 2, 4.6, h, t - .06, { col: false }); z += t; } } W.add({ x0: 50.6, x1: 55.4, y0: 0, y1: 25.4, z0: -19.6, z1: -.4 });
+  B.box('fabric:#c98a5a', 54.4, .3, -23, 1.6, 25.8, 4.8, { climb: 1 }).box('fabric:#b87a4c', 53.6, .3, -24.4, .8, 26, .8, { col: false }).box('fabric:#b87a4c', 53.6, .3, -22, .8, 26, .8, { col: false }).box('grain:#5c3820', 52, 25.6, -10, 7.6, .5, 20.4);
+  // Christmas tree, still up
+  const tx = 45, tz = -31; B.cyl('grain:#5a3a22', tx, 0, tz, .8, 4).cyl('gloss:#b3322a', tx, 0, tz, 1.7, 1.8, { rt: 2.1 }); for (let i = 0; i < 5; i++) B.geo('matte:' + ['#1f4a30', '#275a3a'][i % 2], new THREE.ConeGeometry(7.4 - i * 1.25, 7, 16), tx, 6 + i * 3.9, tz, { ry: i }); const cr = rng(12);
+  for (let i = 0; i < 60; i++) { const f = cr(), y = 3 + f * 19.5, r = (1 - f) * 7 * .93 + .4, a = i * 2.4, c = ['#ffcf5a', '#ff5a4a', '#6fd0ff', '#9af07a'][i % 4]; if (i % 3) { B.ball('glow:' + c, tx + Math.sin(a) * r, y, tz + Math.cos(a) * r, .2); if (i % 6 === 1) B.halo(c, tx + Math.sin(a) * r, y, tz + Math.cos(a) * r, 2.6, .5); } else B.ball('gloss:' + ['#d8352a', '#f0c050', '#d6dade'][i % 9 / 3 | 0], tx + Math.sin(a) * r, y - .5, tz + Math.cos(a) * r, .55); }
+  B.geo('glow:#ffe48a', new THREE.OctahedronGeometry(1.1), tx, 26, tz); B.light('#ffc070', tx - 6, 8, tz + 8, 70, 40);
+  for (const [x, z, w, h, c, k] of [[38, -26, 4, 2.6, '#d8352a', '#f0c050'], [42.4, -22.6, 3, 1.6, '#2f7f8c', '#fff'], [38.4, -26, 2.6, 0, '#7a8f4a', '#d8352a']]) if (h) { B.box('satin:' + c, x, 0, z, w, h, w).box('satin:' + k, x, 0, z, .5, h + .06, w + .06, { col: false }).box('satin:' + k, x, 0, z, w + .06, h + .06, .5, { col: false }); }
+  // floor lamp, radiator, door, pictures
+  B.cyl('metal:#2b2522', 50, 0, 20, 1.9, .5).cyl('metal:#2b2522', 50, 0, 20, .22, 19).cyl('glow:#ffdca0', 50, 18, 20, 3, 4, { rt: 1.9, col: false, open: 1 }); B.light('#ffb25e', 48, 17, 18, 220, 72, 13);
+  for (let i = 0; i < 9; i++) B.box('satin:#e4dccb', -55, .8, -14 + i * 1.5, 1.9, 7, 1.1, { round: .5, col: false }); W.add({ x0: -56, x1: -54, y0: .9, y1: 7.8, z0: -15, z1: -1 });
+  B.box('satin:#7a3a2c', 0, 0, 39.6, 11, 25, .8, { col: false }).ball('metal:#e0b650', 4, 11, 38.9, .6); B.sign('4B', 0, 20, 39.15, 3, 2, { ry: PI, fg: '#f2c230' });
+  for (const [x, c, d] of [[4, '#2f6f86', '#f0c050'], [-16, '#c9583c', '#efe2c8']]) { B.box('grain:#3a2418', x < 0 ? -30 : 27, 15, 39.6, 11, 8, .6, { col: false }); B.sign(x < 0 ? 'EAT' : 'NEW YORK', x < 0 ? -30 : 27, 19, 39.2, 9.8, 6.8, { ry: PI, bg: c, fg: d }); }
+  hole(B, -56, 0, 32.5, PI / 2, 1.35);
+  const guy = person({ pants: '#53688f', top: '#53688f', shoe: '#c98a5a', phone: 1 }); const torch = new THREE.SpotLight('#dff0ff', 240, 48, .5, .55, 1); torch.position.set(2.5, 14, 2); torch.target.position.set(1, 0, 15); guy.add(torch, torch.target);
+  const items = scatter(W, 5, 34, [[-54, -8, -29, 38], [-4, 54, -28, 38], [-54, -12, -39, -31.5, 12], [-40, -16, -2, 12, 10]], ['crumb', 'crumb', 'cereal', 'cereal', 'peanut', 'grape', 'popcorn', 'candy']);
+  items.push({ type: 'cheddar', id: 'cheddar', x: -19.4, y: 11.4, z: -35 }, { type: 'strawberry', id: 'strawberry', x: -23.4, y: 9.76, z: 7.8 }, { type: 'heel', id: 'heel', x: 24, y: 6.15, z: 7 }, { type: 'star', id: 'star', x: 52, y: 26.1, z: -6 }, { type: 'harmonica', id: 'harmonica', x: 28, y: 0, z: 34 }, { type: 'heart', x: -45, y: 0, z: -34 }, { type: 'heart', x: 38, y: 0, z: 33 }, ...shinies('apt', [[-52, 11.05, -34], [-5.5, 24.8, -34], [27, 6.9, 31], [53.5, .2, 12], [-32, 0, -34]]));
+  return {
+    title: 'Apartment 4B', sub: 'The giant is still awake', bg: '#0d0a10', fog: [70, 190], hemi: ['#ffcf9e', '#40303a', .62], sun: ['#ffc98a', .7, [-10, 40, 14]], env: .22, music: 'sneak',
+    spawn: { default: [-53.4, 32.5, PI / 2] }, exits: [{ to: 'burrow', x: -56, y: 0, z: 32.5, r: 1.7, label: 'Slip back behind the wall', from: 'apartment' }], npcs: [], items,
+    traps: [[-12, -26], [-50, 6], [6, 30], [31, -28.5], [-44, 34]],
+    hunters: [{ name: 'The Giant', mesh: guy, path: [[-46, -20], [-8, -20], [-2, 22], [-46, 24.5], [-49, -4]], speed: 6.5, chase: 10.5, sight: 40, fov: .75, eye: 18, r: 2, h: 22, reach: 3, dmg: 1, hear: 18, human: 1, bark: ['Is that a MOUSE?!', 'Not again. NOT AGAIN.', 'Honey, get the broom!'] }],
+    roomba: { mesh: roomba(), x: 10, z: 18, a: .7, area: [-2, 48, -26, 25] },
+    update(t) { const f = .75 + .25 * Math.sin(t * 5.1) * Math.sin(t * 1.7); tvL.intensity = 90 * f; tv.material.color.setScalar(.75 + .25 * f); },
+  };
+}
+
+/* ============ Mulberry Street ============ */
+export function street(B, G) {
+  const W = B.world, S = G.S, Y = 1.2; W.bounds = [-148, 148, -43.4, 95.4];
+  slab(B, 'asphalt', -160, 160, -8, 60); B.box('concrete', 0, 0, -26, 320, Y, 36).box('concrete', 0, 0, 78, 320, Y, 36).box('concrete:#cfcac2', 0, 0, -7.7, 320, Y + .02, 1).box('concrete:#cfcac2', 0, 0, 59.7, 320, Y + .02, 1);
+  for (let x = -145; x < 150; x += 14) B.box('matte:#e8c04a', x, 0, 35, 7, .03, .8, { col: false, noShadow: 1 }); for (let i = 0; i < 9; i++) B.box('matte:#e6e4de', -14, 0, -4 + i * 7.4, 12, .03, 3.4, { col: false, noShadow: 1 });
+  for (const [x, s] of [[-14, 1], [80, 1], [-110, 1]]) { B.ramp('concrete', x, 0, -4.6, x, Y, -8, 7); B.ramp('concrete', x, 0, 56.6, x, Y, 60, 7); }
+  facade(B, -160, -85, -44, 1, '#c9b0a0', 118, 1); facade(B, -63, -10, -44, 1, '#ffffff', 98, 2, { from: 30 }); facade(B, -10, 52, -44, 1, '#d9a28a', 112, 3, { from: 34 }); facade(B, 52, 160, -44, 1, '#b5a7a8', 126, 4);
+  facade(B, -160, -32, 96, -1, '#c4a99c', 104, 5); facade(B, -32, 34, 96, -1, '#e8c0a4', 92, 6, { from: 34 }); facade(B, 34, 104, 96, -1, '#a8a0a6', 120, 7);
+  fireEscape(B, -110, -44, 1); fireEscape(B, 84, -44, 1); fireEscape(B, -84, 96, -1); fireEscape(B, 66, 96, -1);
+  // brownstone stoop above the burrow
+  for (let i = 0; i < 6; i++) B.box('concrete:#a8806a', -36, Y, -42 + (5 - i) * 2.1 - 1, 13, 1.7 * (i + 1), 2.1); B.box('satin:#5a1f22', -36, 11.4, -43.8, 8, 17, .6, { col: false }).box('concrete:#b89078', -36, 29, -43.4, 12, 2.4, 2, { col: false }); B.box('glow:#ffcf83', -36, 25, -43.4, 6.4, 2.6, .2, { col: false }); for (const x of [-43.4, -28.6]) { B.box('concrete:#a8806a', x, Y, -37.4, 1.8, 7.4, 13); B.ball('concrete:#a8806a', x, 9.8, -32, 1.3); }
+  hole(B, -53, Y, -44, 0, 1.6); 
+  // pizza shop
+  B.box('satin:#8e1f1b', 20, Y, -43.6, 56, 29, 1, { col: false }).box('glow:#ffd28a', 10, 9, -43, 26, 14, .3, { col: false }).box('glow:#ffd28a', 38, 9, -43, 14, 14, .3, { col: false }).box('gloss:#2a1512', 27, Y, -43, 6, 22, .4, { col: false }); B.sign("FAMOUS SAL'S\nORIGINAL FAMOUS PIZZA", 20, 28.4, -42.9, 50, 8.4, { glow: 1, bg: '#b3201a', fg: '#ffe9a8' }); for (const x of [3, 10, 17]) B.box('matte:#4a1c14', x, 9, -42.8, .5, 14, .3, { col: false }); B.light('#ffb45a', 18, 14, -34, 170, 60);
+  // alley mouth
+  B.box('brick:#8a7a78', -74, 0, -56, 26, 90, 1).box('brick:#c9b0a0', -85.4, 0, -50, 1, 90, 14).box('brick', -62.6, 0, -50, 1, 90, 14); for (let i = 0; i < 12; i++) B.box('metal:#23262b', -84 + i * 1.85, Y, -44, .4, 20, .4, { col: false }); B.box('metal:#23262b', -74, 19, -44, 21, .5, .5, { col: false }).box('metal:#23262b', -74, 5, -44, 21, .5, .5, { col: false }); B.sign('NO DUMPING', -78, 12, -43.7, 8, 4, { bg: '#f2ead8', fg: '#b3201a' }); hole(B, -74, Y, -43.6, 0, 1.9, '#9adf7a');
+  // bodega
+  B.box('satin:#1f5a46', 1, Y, 95.4, 62, 30, 1, { col: false }).box('glow:#fff0c4', -13, 8, 94.8, 24, 16, .3, { col: false }).box('glow:#fff0c4', 18, 8, 94.8, 20, 16, .3, { col: false }).box('gloss:#1a2420', 3.4, Y, 94.8, 7, 23, .3, { col: false }); B.geo('satin:#e8b41e', new THREE.BoxGeometry(62, .8, 13), 1, 27.4, 89.6, { rx: -.35 }); B.sign('LUCKY 7 DELI & GROCERY', 1, 30.4, 82.9, 60, 5.4, { ry: PI, glow: 1, bg: '#e8b41e', fg: '#a11d18' });
+  for (let i = 0; i < 22; i++) B.box('satin:' + ['#d8352a', '#f0c050', '#7aa03c', '#6fb0d8'][i % 4], -22 + (i % 11) * 1.9, 8.2 + (i / 11 | 0) * 4, 94.4, 1.5, 3.3, .4, { col: false }); B.sign('OPEN', 18, 19, 94.4, 9, 3.4, { ry: PI, glow: 1, fg: '#ff4a3a', neon: 1 }); B.light('#ffd890', 4, 16, 82, 220, 66);
+  for (const [x, c] of [[-22, '#e8742c'], [-17, '#7aa03c'], [-12, '#d8352a']]) { B.box('grain:#a87a4e', x, Y, 89, 4.6, 5, 5); for (let i = 0; i < 9; i++) B.ball('gloss:' + c, x - 1.3 + (i % 3) * 1.3, Y + 5.2, 87.7 + (i / 3 | 0) * 1.3, .8); }
+  B.box('metal:#8f979e', 26, Y, 80, 11, .5, 9).box('metal:#6c747b', 26, Y + .5, 80, .3, .1, 9, { col: false }); hole(B, 26, Y + .5, 84.4, PI, 1.7, '#ffd23f'); B.box('metal:#7c848b', 26, Y + .5, 85.6, 6, 5, 1.6);
+  // park gate, subway steps
+  B.box('concrete:#b8a890', 112, Y, 93, 5, 26, 5).box('concrete:#b8a890', 142, Y, 93, 5, 26, 5); for (let i = 0; i < 14; i++) B.box('metal:#1c2a24', 115 + i * 1.95, Y, 94.6, .4, 17, .4, { col: false }); B.sign('TOMPKINS GREEN', 127, 25, 94, 25, 5, { ry: PI, bg: '#1c4a34', fg: '#f0e6c8' }); hole(B, 127, Y, 95.2, PI, 2.2, '#a8d8ff');
+  B.box('metal:#1f5a3c', 100, Y, -20, 24, 6, .7).box('metal:#1f5a3c', 100, Y, -36, 24, 6, .7).box('metal:#1f5a3c', 112, Y, -28, .7, 6, 16).box('matte:#0c0c10', 101, Y, -28, 22, .06, 15, { col: false }); for (const z of [-20, -36]) { B.cyl('metal:#1f5a3c', 88, Y, z, .5, 15).ball('glow:#7af0a0', 88, 17.6, z, 1.6); B.halo('#7af0a0', 88, 17.6, z, 9, .5); } B.sign('SUBWAY\nCRUMB ST', 100, 12, -19.4, 15, 5, { bg: '#101014' }); hole(B, 111.4, Y, -28, -PI / 2, 2.4, '#ffe49a');
+  // street furniture
+  lamp(B, -70, -12, Y); lamp(B, 60, -12, Y); lamp(B, -40, 64, Y); lamp(B, 90, 64, Y, false); lamp(B, -130, -12, Y, false); lamp(B, 125, -12, Y, false);
+  B.cyl('satin:#c4261c', -4, Y, -13, 1.5, 5).ball('satin:#c4261c', -4, Y + 5, -13, 1.5).geo('metal:#d6dade', new THREE.CylinderGeometry(.8, .8, 4, 14), -4, Y + 3.6, -13, { rz: PI / 2 });
+  for (const [x, z] of [[-90, -14], [36, -14], [-90, 68], [54, 68]]) { B.cyl('bark', x, Y, z, 1.5, 34, { rt: .9 }).box('matte:#2c221c', x, Y, z, 8, .08, 8, { col: false }); const r = rng(x * 3 + z); for (let i = 0; i < 9; i++) { const a = r() * 7, y = 20 + r() * 14, l = 6 + r() * 8; B.cable('bark', [[x, y, z], [x + Math.sin(a) * l * .5, y + 4, z + Math.cos(a) * l * .5], [x + Math.sin(a) * l, y + 10, z + Math.cos(a) * l]], .3); } for (let i = 0; i < 40; i++) { const a = i * .6, y = Y + 4 + i * .5; B.ball('glow:#ffd98a', x + Math.sin(a) * 1.4, y, z + Math.cos(a) * 1.4, .15); } B.halo('#ffc060', x, 14, z, 14, .35); }
+  // hot dog cart, milk crates, news boxes, bins, bags
+  B.box('metal:#c9ced6', 58, Y + 3, -25, 14, 7, 7).box('satin:#d8352a', 58, Y + 5, -21.4, 13, 3, .2, { col: false }); B.sign('HOT DOGS 2 FOR $9', 58, Y + 6.5, -21.2, 12, 2.4, { fg: '#ffe9a8' }); for (const x of [53, 63]) B.cyl('matte:#17171a', x, Y + 1.4, -25, 1.6, 1, { col: false }); B.cyl('metal:#8a8f96', 58, Y + 10, -25, .3, 10, { col: false }); for (let i = 0; i < 8; i++) B.geo('satin:' + (i % 2 ? '#f0c050' : '#d8352a'), new THREE.ConeGeometry(10, 4, 3, 1, true, i * PI / 4, PI / 4), 58, Y + 21, -25);
+  B.box('satin:#2d5fa8', -20, Y, -26, 4.4, 4, 4.4).box('satin:#2d5fa8', -15.9, Y, -26.4, 3.6, 2, 3.6); B.box('satin:#d8352a', 76, Y, -12, 4, 11, 4).box('satin:#2d5fa8', 81, Y, -12, 4, 11, 4);
+  const bin = (x, z) => { B.cyl('metal:#3c5a48', x, Y, z, 2.8, 8, { rt: 3.2 }).cyl('gloss:#17181c', x, Y + 8, z, 3, .5, { col: false }); }; bin(-62, 76); bin(48, -36); bin(-120, -30);
+  for (const [x, z, s] of [[-102, -36, 3.6], [-96, -38, 3], [-99, -31, 3.3], [-106, -30, 3], [-68, 84, 3.4], [-74, 88, 3.8], [-66, 90, 3], [70, 88, 3.6], [76, 90, 3.2], [30, -38, 3]]) trashBag(B, x, z, s, Y); carton(B, -110, Y, -37, 6, 5, 5); carton(B, -81, Y, 86, 7, 4, 6); carton(B, 82, Y, 88, 5, 6, 5);
+  for (const [x, z, r] of [[-120, -10, 7], [10, -10, 8], [44, 62, 8], [-100, 62, 9], [120, -40, 6], [-12, 92, 4]]) snowPile(B, x, z, r, Y);
+  // parked cars
+  for (const [x, c, d] of [[-108, '#7a2a2a', 1], [-46, '#2f5a7a', 1], [32, '#d9d4c8', 1], [88, '#3a5a44', -1]]) { const m = car({ c }); m.position.set(x, 0, 2.5); m.rotation.y = d * PI / 2; B.scene.add(m); W.add({ x0: x - 20, x1: x + 20, y0: 2.3, y1: 13, z0: -6, z1: 11 }); for (const a of [-13, 13]) for (const b of [-7.2, 7.2]) W.add({ x0: x + a - 3, x1: x + a + 3, y0: 0, y1: 5, z0: 2.5 + b - 1.2, z1: 2.5 + b + 1.2 }); }
+  const items = scatter(W, 8, 46, [[-145, 145, -40, -10], [-145, 145, 62, 92], [-145, 145, -6, 58]], ['crumb', 'peanut', 'popcorn', 'pretzel', 'candy', 'cereal', 'grape']);
+  if (S.flags.dealt_pizza !== true) items.push({ type: 'pizza', id: 'pizza', x: -56, y: Y, z: 81 });
+  items.push({ type: 'fry', id: 'fry1', x: 66, y: Y, z: -18 }, { type: 'fry', id: 'fry2', x: -46, y: 0, z: 2 }, { type: 'fry', id: 'fry3', x: 58, y: Y, z: 80 }, { type: 'heart', x: 32, y: 0, z: 2 }, { type: 'heart', x: -81, y: Y, z: 91 }, ...shinies('str', [[-36, 11.5, -41.5], [-108, 0, 3], [122, Y, -34], [-140, Y, 88], [26, 0, 35]]));
+  const P = ['#26406a', '#5a2f2a', '#3a4a3a', '#6a5a3a', '#4a3a5a', '#22252c'], coatP = (i) => person({ pants: P[(i + 2) % 6], top: P[i % 6], shoe: ['#2b2522', '#7a4a28', '#ddd6c8'][i % 3], skin: ['#c98f6b', '#8a5a3c', '#e8b898'][i % 3], robe: i % 2, phone: i % 3 === 0 });
+  return {
+    title: 'Mulberry Street', sub: 'Look both ways. Then look up.', bg: '#1b2038', fog: [90, 300], hemi: ['#8ea6e0', '#4a3a3c', .95], sun: ['#a9bdf5', .9, [30, 60, 40]], env: .3, snow: 1, music: 'street', outdoor: 1,
+    spawn: { default: [-53, -40.5, 0], burrow: [-53, -40.5, 0], alley: [-74, -39.5, 0], bodega: [26, 78, PI], park: [127, 90, PI], subway: [105, -28, -PI / 2] },
+    exits: [{ to: 'burrow', x: -53, y: Y, z: -44, r: 2, label: 'Home, behind the baseboard' }, { to: 'alley', x: -74, y: Y, z: -44, r: 2.2, label: 'Enter the alley', lock: () => S.stage < 4 && 'Knuckles folds his arms. Nobody walks in for free.' }, { to: 'park', x: 127, y: Y, z: 95.4, r: 2.6, label: 'Into Tompkins Green', lock: () => S.stage < 5 && 'Squirrel country. You have no business there yet.' }, { to: 'subway', x: 111.4, y: Y, z: -28, r: 2.8, label: 'Down to the subway', lock: () => S.stage < 7 && 'The turnstile rats want a MetroCard.' }, { to: 'bodega', x: 26, y: Y + .5, z: 84.4, r: 2.2, label: 'Through the cellar hatch', lock: () => S.stage < 9 && 'Locked. There must be a key somewhere.' }],
+    npcs: [
+      { id: 'knuckles', name: 'Knuckles', tribe: 'rats', x: -70, y: Y, z: -39, ry: .5, mesh: rodent({ back: '#4d4541', belly: '#93857b', fat: 1.35, scale: 1.75, sit: .75, ear: .8, gear: ['cap'] }) },
+      { id: 'duchess', name: 'Duchess', tribe: 'pigeons', x: -20, y: Y + 4, z: -26, ry: .8, mesh: pigeon({ gear: ['pearls'] }) },
+    ], items, cars: [{ z: 24, dir: 1, sp: 44, c: '#f2b91e', taxi: 1, x: -150, on: 1 }, { z: 24, dir: 1, sp: 44, c: '#8d2f33', x: 40, on: 1 }, { z: 46, dir: -1, sp: 50, c: '#f2b91e', taxi: 1, x: 120, on: 1 }, { z: 46, dir: -1, sp: 50, c: '#d9d4c8', x: -90, on: 1 }].map(c => ({ ...c, mesh: car(c) })),
+    walkers: [[-20, 1, 6, 0], [-23, -1, 7, 1], [74, 1, 6.5, 2], [70, -1, 7.5, 3], [-16.5, 1, 5.5, 4]].map(([z, d, sp, i]) => ({ z, dir: d, sp, y: Y, x: -120 + i * 57, mesh: coatP(i) })),
+  };
+}
+
+/* ============ the Heap ============ */
+export function alley(B, G) {
+  const W = B.world, S = G.S; W.bounds = [-24, 24, -72, 70]; slab(B, 'asphalt:#c9c4c4', -26, 26, -74, 72);
+  for (const s of [-1, 1]) { B.box(s < 0 ? 'brick' : 'brick:#d0b0a4', s * 26, 0, 0, 4, 110, 148); for (let z = -60; z < 66; z += 21) for (let y = 26; y < 90; y += 20) { const lit = Math.sin(z * 7 + y * 3 + s) > .2; B.box((lit ? 'glow:#ffc470' : 'gloss:#121722'), s * 23.9, y, z, .3, 9, 6, { col: false }).box('concrete:#b8ab9c', s * 23.7, y - 1, z, 1, 1, 7.4, { col: false }); } }
+  B.box('brick:#a89a98', 0, 0, -74, 52, 110, 4).box('brick:#a89a98', 0, 24, 72, 52, 86, 4); B.box('gloss:#0e1220', 0, 0, 71, 52, 24, 1); B.halo('#8fb0ff', 0, 10, 69, 30, .4); hole(B, 0, 0, 70, PI, 2, '#8fb8ff');
+  const dump = (x, z, ry, c = '#2c5a44') => { const a = Math.abs(Math.sin(ry)) > .5, w = a ? 10 : 20, d = a ? 20 : 10; B.box('satin:' + c, x, 1.2, z, w, 10, d).box('matte:#1b1e22', x, 11.2, z, w + .6, .7, d + .6); for (const i of [-.4, 0, .4]) B.box('satin:#244a38', x + (a ? 5.1 : i * 20), 1.6, z + (a ? i * 20 : 5.1), a ? .4 : .9, 9, a ? .9 : .4, { col: false }); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.cyl('matte:#17171a', x + i * (w / 2 - 1), 0, z + j * (d / 2 - 1), .6, 1.2); };
+  dump(-17.5, 34, PI / 2); B.box('fabric:#efe2c8', -11.9, .3, 38, .5, 11.8, 3, { climb: 1 }); dump(17.5, 8, PI / 2, '#35506a');
+  // Don Provolone's hall: a dumpster on its side
+  const D = -58, dc = 'satin:#7a2c28'; B.box(dc, 0, 0, D, 30, .5, 24).box(dc, 0, 16, D, 30, .6, 24).box(dc, -15, 0, D, .7, 16.4, 24).box(dc, 15, 0, D, .7, 16.4, 24).box(dc, 0, 0, D - 12, 30, 16.4, .7); B.ramp('grain:#a87a4e', 0, 0, D + 15.4, 0, .5, D + 12, 7);
+  B.sign('THE HEAP', 0, 19.2, D + 12.2, 22, 4.6, { fg: '#ffd23f', bg: '#1a1012' }); B.box('fabric:#8a2f3c', 0, .5, D - 8, 7, 2.4, 5, { round: .6 }).box('fabric:#8a2f3c', 0, 2, D - 10.4, 7, 6, 1.6, { round: .7 }).box('fabric:#9c3a48', -3.6, .5, D - 8, 1.6, 4, 5, { round: .6 }).box('fabric:#9c3a48', 3.6, .5, D - 8, 1.6, 4, 5, { round: .6 });
+  for (const [x, z] of [[-11, -50], [11, -50], [-8, -67], [8, -67]]) { B.cyl('satin:#f5ecd6', x, .5, z, .5, 2.4).ball('glow:#ffdc90', x, 3.3, z, .18, { s: [1, 2, 1] }); B.halo('#ffae4a', x, 3.3, z, 6, .5); } B.light('#ff9a48', 0, 9, D + 1, 130, 40); for (const x of [-12, 12]) { carton(B, x, .5, -62, 4, 3, 5); trashBag(B, x * .95, -68, 2.2, .5); }
+  for (let i = 0; i < 14; i++) B.cyl('metal:' + ['#f2c230', '#d8352a', '#9fb4c4'][i % 3], -7 + (i * 37 % 15), .5 + (i % 3) * .1, D - 3 + (i * 23 % 9), .42, .1, { col: false, seg: 14 });
+  // trash mountains, crates, pallets
+  for (const [x, z, s, y] of [[-19, 14, 4, 0], [-14, 17, 3.2, 0], [-20, 20, 3.4, 0], [-17, 16, 3, 5], [19, -8, 4, 0], [14.6, -11, 3.2, 0], [19, -15, 3.6, 0], [17.4, -11, 3, 5.2], [-20, -30, 4, 0], [-15.6, -34, 3.4, 0], [-20, -37, 3.6, 0], [20, -36, 4, 0], [18, 44, 3.6, 0], [20, 50, 3.2, 0], [15, 49, 3, 0]]) trashBag(B, x, z, s, y, ['#17181c', '#24262c', '#e4e2da', '#1c2a24'][(x + 40) % 4 | 0]);
+  carton(B, 15, 0, 28, 9, 6, 7); carton(B, 16, 6, 28.6, 6, 5, 5); carton(B, 11, 0, 33.4, 5, 3, 4); carton(B, -14, 0, 52, 8, 5, 8); carton(B, -8.6, 0, 55, 4, 2.4, 4); for (let i = 0; i < 4; i++) B.box('grain:#b58a5a', -18, i * 1.1, -16, 9, .5, 9, { col: false }); B.solid(-18, 0, -16, 9, 3.8, 9, { climb: 1 });
+  // Patty's stall
+  B.box('card', -16, 0, -3, 7, 2, 3.4).box('grain:#b58a5a', -19, 0, -3, .4, 8, .4, { col: false }).box('grain:#b58a5a', -12.8, 0, -1.6, .4, 7, .4, { col: false }).geo('fabric:#e8a42c', new THREE.BoxGeometry(9, .2, 7), -16, 7.4, -3, { rx: .2 }); B.sign("PATTY'S PRE-OWNED", -16, 6.3, .7, 8.4, 1.5, { bg: '#7a2320', fg: '#ffe7b0' }); for (let i = 0; i < 9; i++) B.ball((i % 2 ? 'gloss:' : 'metal:') + ['#53c7e8', '#f2c230', '#ef4a5a', '#d6dade'][i % 4], -18.8 + i * .7, 2.25, -2.4 - (i % 3) * .5, .24); B.halo('#ffc060', -16, 6, -1, 8, .4);
+  // drainpipe to a ledge
+  B.cyl('metal:#6a5a4c', 22.6, 0, -24, .8, 40, { climb: 1 }).box('metal:#1f1d20', 20.7, 21, -29, 5.8, .5, 9).box('metal:#1f1d20', 21, 20.6, -22, 5, .5, 4).box('metal:#1f1d20', 18, 21, -29, .2, 4, 9, { col: false }); B.box('fabric:#e8579a', 17.5, .3, -29, .5, 21.3, 3, { climb: 1 });
+  B.box('metal:#3a3d42', 0, 0, 20, 6, .1, 6, { col: false }); for (let i = 0; i < 5; i++) B.box('matte:#0a0a0c', -2 + i, .1, 20, .4, .02, 5, { col: false });
+  B.light('#7fe0a0', -8, 24, 34, 150, 60); B.sign('CHOP SUEY', -23.6, 30, 34, 16, 5, { ry: PI / 2, glow: 1, fg: '#6af0a4', neon: 1 }); B.light('#ff6a8a', 12, 26, -14, 170, 62); B.sign('BAR', 23.6, 34, -14, 10, 6, { ry: -PI / 2, glow: 1, fg: '#ff5a86', neon: 1 }); B.light('#ffb765', 0, 24, 58, 110, 50);
+  for (const [x, z, r] of [[-20, 60, 6], [20, 62, 5], [10, 0, 4], [-20, -48, 5]]) snowPile(B, x, z, r);
+  const cl = []; for (let i = 0; i <= 12; i++) cl.push([-24 + i * 4, 44 - Math.sin(i / 12 * PI) * 4, 4]); B.cable('matte:#d8d4cc', cl, .12); for (let i = 2; i < 11; i++) B.box('fabric:' + ['#d8352a', '#efe2c8', '#2f7f8c', '#f0c050'][i % 4], -24 + i * 4, 34, 4, 2.8, 5, .15, { col: false });
+  const items = scatter(W, 14, 40, [[-22, 22, -44, 66], [-13, 13, -68, -47]], ['pretzel', 'popcorn', 'peanut', 'candy', 'grape', 'crumb']); items.push({ type: 'heart', x: 20, y: 0, z: 36 }, { type: 'heart', x: -20, y: 0, z: 46 }, ...shinies('aly', [[16, 11, 28.6], [20.6, 21.5, -31], [-17.5, 12, 34], [12, 3.5, -62], [-18, 3.9, -16]]));
+  const thug = (i) => rodent({ back: ['#3f3936', '#5a4e48'][i], belly: '#857870', fat: 1.2, scale: 1.6, ear: .8, gear: [i ? 'scarf=#d8352a' : 'cap=#222222'] });
+  const vis = !S.flags.heap_ok;
+  return {
+    title: 'The Heap', sub: 'Rat country. Mind your manners.', bg: '#120f1c', fog: [60, 210], hemi: ['#7f8cc4', '#4a3230', .9], sun: ['#8fa4e8', .55, [12, 60, 30]], env: .28, snow: 1, music: 'heap', outdoor: 1,
+    spawn: { default: [0, 66.5, PI] }, exits: [{ to: 'street', x: 0, y: 0, z: 70, r: 2.4, label: 'Back to Mulberry Street', from: 'alley' }],
+    npcs: [
+      { id: 'don', name: 'Don Provolone', tribe: 'rats', x: 0, y: 2.9, z: D - 7.4, ry: 0, r: 7, mesh: rodent({ back: '#4a4442', belly: '#8d8078', fat: 1.5, scale: 3, sit: .85, ear: .8, gear: ['fedora', 'chain'] }) },
+      { id: 'patty', name: 'Pawnshop Patty', tribe: 'rats', x: -16, y: 0, z: -6.2, ry: .1, r: 7, mesh: rodent({ back: '#7a5a48', belly: '#c4a48e', scale: 1.7, sit: .75, gear: ['pearls', 'glasses'] }) },
+      { id: 'filbert', name: 'Filbert', tribe: 'squirrels', x: 11, y: 3, z: 33.4, ry: -1.4, show: () => !S.flags.filbert, mesh: rodent({ back: '#8a5a34', belly: '#f0dcc0', tail: 'bushy', sit: .9, scale: 1.25, gear: ['scarf=#e8a42c'] }) },
+      { id: 'thugA', name: 'Two-Tone', tribe: 'rats', x: -8, y: .5, z: -50, ry: .6, mesh: rodent({ back: '#5a4e48', belly: '#857870', fat: 1.2, scale: 1.6, sit: .7, ear: .8, gear: ['scarf=#d8352a'] }) },
+    ], items,
+    hunters: vis ? [0, 1].map(i => ({ name: 'Heap guard', mesh: thug(i), path: i ? [[12, -30], [-10, -24], [6, -2], [10, -26]] : [[-6, 40], [8, 22], [-4, 4], [-8, 26]], speed: 5.5, chase: 11.5, sight: 26, fov: .8, eye: 1.6, r: .7, h: 1.6, reach: 1.8, dmg: 1, hear: 14, rat: 1, bark: ['Ay! Toll-dodger!', 'Get back here, crumb!', 'Boss! We got a sneaker!'] })) : [],
+  };
+}
+
+/* ============ Tompkins Green ============ */
+export function park(B, G) {
+  const W = B.world, S = G.S, r = rng(41); W.bounds = [-95, 95, -95, 95]; slab(B, 'grass', -130, 130, -130, 130);
+  slab(B, 'concrete:#d9d0c4', -7, 7, -95, 95, .06); slab(B, 'concrete:#d9d0c4', -95, 95, 18, 32, .05); slab(B, 'concrete:#d9d0c4', -58, -32, 12, 38, .055);
+  for (const [a, b, c, d] of [[-95, 95, -96, -95], [-95, 95, 95, 96], [-96, -95, -95, 95], [95, 96, -95, 95]]) { const X = b - a > 2; for (let i = X ? a : c; i < (X ? b : d); i += 3) B.box('metal:#16211c', X ? i : a, 0, X ? c : i, .4, 15, .4, { col: false }); B.box('metal:#16211c', (a + b) / 2, 13, (c + d) / 2, b - a, .5, d - c, { col: false }); }
+  for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2, R = 150 + (i % 3) * 14; B.box('matte:' + ['#1a2036', '#20263f', '#171b30'][i % 3], Math.sin(a) * R, 0, Math.cos(a) * R, 30, 60 + r() * 70, 30, { col: false, noShadow: 1, ry: a }); for (let k = 0; k < 14; k++) { const o = r() * 22 - 11, R2 = R - 15.4; B.box('glow:' + (r() < .8 ? '#ffc470' : '#9fc4e8'), Math.sin(a) * R2 + Math.cos(a) * o, 12 + r() * 50, Math.cos(a) * R2 - Math.sin(a) * o, 2, 3, .3, { col: false, ry: a }); } }
+  const tree = (x, z, R, h) => { B.cyl('bark', x, 0, z, R, h, { rt: R * .55, climb: 1 }); for (let i = 0; i < 6; i++) { const a = i * 1.05 + x; B.cable('bark', [[x + Math.sin(a) * R * .7, 1.6, z + Math.cos(a) * R * .7], [x + Math.sin(a) * R * 1.4, .7, z + Math.cos(a) * R * 1.4], [x + Math.sin(a) * R * 2.1, -.2, z + Math.cos(a) * R * 2.1]], R * .22); } for (let i = 0; i < 12; i++) { const a = r() * 7, y = h * (.45 + r() * .5), l = h * (.25 + r() * .25); B.cable('bark', [[x, y, z], [x + Math.sin(a) * l * .5, y + l * .3, z + Math.cos(a) * l * .5], [x + Math.sin(a) * l, y + l * .75, z + Math.cos(a) * l]], R * .13); } snowPile(B, x + R, z, R * 1.6); };
+  for (const [x, z, R] of [[-70, -30, 3.4], [-40, -60, 4], [-22, -20, 3], [45, -70, 3.6], [75, -45, 4], [30, 5, 3], [70, 10, 3.4], [-75, 60, 4], [-30, 70, 3.2], [35, 72, 3.6], [80, 70, 3.8], [-85, 0, 3]]) tree(x, z, R, 36 + R * 3);
+  // the Great Oak
+  const ox = 12, oz = -58; tree(ox, oz, 9.5, 74); B.box('grain:#a87a4e', ox, 20, oz + 12, 11, .7, 7).geo('matte:#1a0f0a', new THREE.CircleGeometry(3, 24), ox, 24, oz + 8.6, { s: [1, 1.25, 1] }).geo('bark', new THREE.TorusGeometry(3.2, .5, 8, 24), ox, 24, oz + 8.5, { s: [1, 1.25, 1] }); B.box('matte:#d8b878', ox + 4.4, .3, oz + 15.7, .7, 20.5, .5, { climb: 1 }); B.halo('#ffb14a', ox, 24, oz + 9.5, 12, .5); B.light('#ffb45a', ox, 14, oz + 20, 170, 55);
+  B.cyl('bark', ox, 0, oz + 22, 2.6, 2.4).cyl('grain:#d9b483', ox, 2.4, oz + 22, 2.4, .08, { col: false }); B.sign('ACORN EXCHANGE\nEST. LAST AUTUMN', ox - 9, 5.6, oz + 13, 9, 3, { bg: '#5e4128', fg: '#ffe0a0' }); B.box('grain:#8a6242', ox - 9, 0, oz + 12.8, .5, 5, .4); for (let i = 0; i < 14; i++) B.ball('gloss:#a8692c', ox + 5 + (i % 4) * .7, .4 + (i / 8 | 0) * .6, oz + 21 + (i % 3) * .7, .4);
+  // statue where the pigeons sit
+  B.box('concrete', -45, 0, 25, 13, 2, 13).box('concrete:#c9c4ba', -45, 2, 25, 9, 9, 9).box('concrete', -45, 11, 25, 10, 1, 10); B.cyl('metal:#5a8a74', -45, 12, 25, 2.4, 9, { rt: 2 }).ball('metal:#5a8a74', -45, 23.6, 25, 1.9).box('metal:#5a8a74', -45, 18, 25, 7, 4.6, 3.4, { round: 1.2, col: false }); B.geo('metal:#5a8a74', new THREE.CylinderGeometry(2.6, 2.6, .4, 20), -45, 24.8, 25); B.box('matte:#3d5a34', -39.7, 2, 25, .5, 10.2, 3, { climb: 1 }); B.sign('J. P. CRUMBWELL\nHE FED THE BIRDS', -45, 7, 29.56, 7.6, 3, { bg: '#4a6a5a', fg: '#e8e0c8' });
+  const pig = [[-41, 12, 28], [-49, 12, 28.4], [-38, 0, 33], [-51, 2, 31], [-36, 0, 29], [-45, 26.4, 25]]; for (const [i, p] of pig.entries()) { const m = pigeon({ c: ['#8f97a5', '#b8b0a8', '#6a7080'][i % 3] }); m.position.set(...p); m.rotation.y = i * 1.4; B.scene.add(m); (G.idle ||= []).push(m); }
+  const bench = (x, z, ry) => { const a = Math.abs(Math.sin(ry)) > .5, s = Math.cos(ry) || Math.sin(ry); B.box('grain:#6b8a5a', x, 5, z, a ? 5.6 : 18, .5, a ? 18 : 5.6); B.box('grain:#6b8a5a', x - (a ? s * 3 : 0), 5.5, z - (a ? 0 : s * 3), a ? .5 : 18, 6, a ? 18 : .5); B.box('fabric:#d8352a', x + (a ? 0 : 9.3), .3, z + (a ? 9.3 : 0), a ? 2.4 : .5, 5.4, a ? .5 : 2.4, { climb: 1 }); for (const k of [-7, 7]) B.box('metal:#23262b', x + (a ? 0 : k), 0, z + (a ? k : 0), a ? 5 : .8, 5, a ? .8 : 5); };
+  bench(18, 12, 0); bench(-16, 50, PI / 2); bench(-60, 45, 0); bench(16, 52, -PI / 2); bench(62, 38, 0); bench(-14, -40, PI / 2);
+  lamp(B, 11, 38); lamp(B, -12, 10); lamp(B, -62, 16, 0, false); lamp(B, 60, 16); lamp(B, -11, -72, 0, false);
+  // frozen pond, snowman, bushes, rock
+  B.cyl('gloss:#5f88a8', 52, 0, -18, 19, .06, { col: false, seg: 48, noShadow: 1 }); for (let i = 0; i < 18; i++) { const a = i * .35; B.ball('concrete:#b0aaa4', 52 + Math.sin(a) * 19.6, .1, -18 + Math.cos(a) * 19.6, 1.1 + (i % 3) * .4, { s: [1, .6, 1] }); }
+  B.ball('snow', 48, 3.4, 52, 4).ball('snow', 48, 9.4, 52, 3).ball('snow', 48, 14, 52, 2.1).geo('matte:#e8742c', new THREE.ConeGeometry(.45, 3, 10), 48, 14, 55, { rx: PI / 2 }).ball('matte:#111', 47.2, 14.7, 53.8, .3).ball('matte:#111', 48.8, 14.7, 53.8, .3).geo('fabric:#d8352a', new THREE.TorusGeometry(2.2, .6, 8, 24), 48, 12, 52, { rx: PI / 2 }); W.add({ x: 48, z: 52, r: 3.8, y0: 0, y1: 15 });
+  for (const [x, z] of [[-60, -80], [-20, -78], [38, -40], [80, -5], [-80, 30], [25, 40], [-52, 72], [62, 80], [-48, -12], [85, 40]]) { for (let i = 0; i < 6; i++) B.geo('matte:' + ['#2c4a30', '#35563a', '#24402a'][i % 3], new THREE.IcosahedronGeometry(3 + (i % 3) * .5, 1), x + Math.sin(i * 1.05) * 3.4, 4.2 + (i % 2), z + Math.cos(i * 1.05) * 3.4); W.add({ x, z, r: 6, y0: 2, y1: 6.4, see: 1 }); B.cyl('bark', x, 0, z, .7, 3); snowPile(B, x, z, 5, 5.6); }
+  B.geo('concrete:#a8a29c', new THREE.IcosahedronGeometry(9, 1), -78, 1, -78, { s: [1.1, .7, 1] }); W.add({ x: -78, z: -78, r: 8.4, y0: 0, y1: 6, climb: 1 });
+  for (let i = 0; i < 30; i++) snowPile(B, r() * 180 - 90, r() * 180 - 90, 3 + r() * 6);
+  hole(B, 0, 0, 94.9, PI, 2.3, '#ffb765'); B.box('concrete:#b8a890', -5, 0, 95, 4, 22, 3).box('concrete:#b8a890', 5, 0, 95, 4, 22, 3);
+  const items = scatter(W, 19, 44, [[-90, 90, -90, 90]], ['peanut', 'popcorn', 'pretzel', 'crumb', 'cereal']);
+  for (const [i, p] of [[-30, -5], [52, -18], [-66, -58], [62, 58], [-8, -86]].entries()) items.push({ type: 'acorn', id: 'acorn' + (i + 1), x: p[0], y: 0, z: p[1] });
+  items.push({ type: 'cap', id: 'cap', x: ox, y: 20.7, z: oz + 12.4, show: () => !S.flags.cap_gone }, { type: 'daisy', id: 'daisy', x: -66, y: 0, z: -84 }, { type: 'heart', x: 18, y: 0, z: 11 }, { type: 'heart', x: -60, y: 0, z: 44 }, ...shinies('prk', [[-45, 12, 21.4], [62, 5.5, 38], [88, 0, -88], [-78, 6, -78], [-88, 0, 88]]));
+  return {
+    title: 'Tompkins Green', sub: 'Stay near cover. Something circles above.', bg: '#1d2745', fog: [80, 260], hemi: ['#a4b8f0', '#46503c', 1.05], sun: ['#c3d2ff', 1.2, [40, 70, 20]], env: .3, snow: 1, music: 'park', outdoor: 1, ice: [52, -18, 18.6],
+    spawn: { default: [0, 90, PI] }, exits: [{ to: 'street', x: 0, y: 0, z: 95, r: 2.6, label: 'Back to Mulberry Street', from: 'park' }],
+    npcs: [
+      { id: 'chestnut', name: 'Madame Chestnut', tribe: 'squirrels', x: ox, y: 2.48, z: oz + 22, ry: 0, r: 6, mesh: rodent({ back: '#7d7a78', belly: '#efe9e0', tail: 'bushy', sit: .9, scale: 1.7, gear: ['pearls'] }) },
+      { id: 'hazel', name: 'Teller Hazel', tribe: 'squirrels', x: ox + 8, y: 0, z: oz + 25, ry: -.4, mesh: rodent({ back: '#8a5a34', belly: '#f0dcc0', tail: 'bushy', sit: .8, scale: 1.4, gear: ['glasses'] }) },
+      { id: 'coo', name: 'Admiral Coo', tribe: 'pigeons', x: -45, y: 2, z: 30.6, ry: .2, r: 5.5, mesh: pigeon({ c: '#a8a4a8', gear: ['cap=#24304a'], scale: 1.15 }) },
+      { id: 'filbert2', name: 'Filbert', tribe: 'squirrels', x: ox - 6, y: 0, z: oz + 26, ry: .5, show: () => S.flags.filbert === 'home', mesh: rodent({ back: '#8a5a34', belly: '#f0dcc0', tail: 'bushy', sit: .9, scale: 1.25, gear: ['scarf=#e8a42c'] }) },
+    ], items, hawk: hawk(),
+  };
+}
+
+/* ============ Crumb St station ============ */
+export function subway(B, G) {
+  const W = B.world, S = G.S, F = -13; W.floor = F; W.bounds = [-112, 112, -46, 46];
+  for (const s of [-1, 1]) { B.box('concrete:#d8d2c8', 0, F, s * 30, 226, 13, 32).box('satin:#e8b41e', 0, 0, s * 15.6, 226, .06, 3, { col: false }); B.box('subtile', 0, 0, s * 47, 226, 30, 2); B.box('satin:#2f7f8c', 0, 16, s * 45.8, 226, 2, .4, { col: false }).box('satin:#d8352a', 0, 13, s * 45.8, 226, .7, .4, { col: false }); for (const x of [-60, 20, 90]) { B.box('satin:#24495a', x, 6.4, s * 45.8, 34, 6, .3, { col: false }); B.sign('CRUMB ST', x, 9.4, s * 45.55, 31, 4.6, { ry: s > 0 ? PI : 0, fg: '#fff3d9' }); }
+    for (let x = -96; x < 110; x += 24) { B.cyl('satin:#2c5a44', x, 0, s * 20, 1.3, 27, { seg: 14 }).box('satin:#2c5a44', x, 0, s * 20, 3.4, 1, 3.4).box('satin:#2c5a44', x, 25.4, s * 20, 3.6, 1.2, 3.6, { col: false }); } }
+  B.box('concrete:#8a8580', 0, 27, 0, 226, 1.5, 96, { noShadow: 1 }).box('subtile:#cfc8b8', -113, F, 0, 2, 41, 96).box('subtile:#cfc8b8', 113, F, 0, 2, 41, 96); for (const s of [-1, 1]) { B.box('matte:#050507', s * 111.8, F, 0, .3, 32, 26, { col: false }); }
+  slab(B, 'asphalt:#a89c94', -112, 112, -14, 14, F); for (let x = -110; x < 112; x += 6) for (const s of [-1, 1]) B.box('grain:#5a4232', x, F, s * 7.6, 2.4, .35, 8.4, { col: false }); for (const s of [-1, 1]) B.box('metal:#b9b2aa', 0, F, s * 8, 224, 1.1, .7); B.box('metal:#c98a4a', 0, F + 1, 12.6, 224, .7, .8).box('matte:#d9d0c4', 0, F + 2.4, 12.8, 224, .25, 1.6, { col: false }); B.box('gloss:#2c3a40', 0, F, 0, 224, .05, 4.4, { col: false });
+  for (const s of [-1, 1]) for (const x of [-62, 34]) { for (const d of [-1.3, 1.3]) B.box('satin:#e8b41e', x + d, F, s * 13.5, .35, 14.6, .35, { col: false }); for (let y = 0; y < 13; y += 1.3) B.box('satin:#e8b41e', x, F + y + .4, s * 13.5, 2.6, .3, .3, { col: false }); W.add({ x0: x - 1.6, x1: x + 1.6, y0: F, y1: 0, z0: s > 0 ? 13.3 : -14, z1: s > 0 ? 14 : -13.3, climb: 1 }); B.halo('#ffcf5a', x, F + 7, s * 13, 9, .35); }
+  for (let x = -90; x <= 90; x += 36) for (const s of [-1, 1]) { B.box('glow:#f4fbe8', x, 26, s * 30, 18, .5, 1.6, { col: false }); B.halo('#e6f5d0', x, 25.4, s * 30, 15, .28); } for (const [x, z] of [[-72, -28], [0, -28], [72, -28], [-36, 28], [48, 28]]) B.light('#eaf2d4', x, 21, z, 150, 62); 
+  // benches, machines, luggage, posters, churro cart
+  const bench = (x, z, d) => { B.box('grain:#a8743c', x, 5, z, 22, .6, 5.4).box('grain:#a8743c', x, 6, z + d * 2.6, 22, 5, .5); B.box('fabric:#c9583c', x + 11.3, .3, z, .5, 5.5, 2.6, { climb: 1 }); for (const k of [-10, -3.4, 3.4, 10]) B.box('grain:#8a5c2e', x + k, 0, z, .7, 5, 5); }; bench(-40, -41.6, -1); bench(38, -41.6, -1); bench(-10, 41.6, 1);
+  B.box('satin:#b3201a', 66, 0, -41, 9, 18, 7).box('glow:#ffe9b0', 65, 7, -37.4, 6, 9, .2, { col: false }); for (let i = 0; i < 12; i++) B.box('satin:' + ['#d8352a', '#f0c050', '#6fb0d8', '#7aa03c'][i % 4], 63 + (i % 3) * 2, 7.6 + (i / 3 | 0) * 2.1, -37.2, 1.3, 1.5, .3, { col: false }); B.sign('SNACKS', 66, 17, -37.35, 8, 1.7, { fg: '#fff3d9' });
+  B.box('satin:#8a5a2c', 24, 0, -39, 6, 3, 4).box('satin:#5a3a72', 23.5, 3, -39.4, 4.6, 2.4, 3).box('satin:#24495a', 28.4, 0, -36.6, 3, 1.6, 3.4); 
+  B.box('metal:#c9ced6', -76, 2.6, -36, 12, 7, 7).box('fabric:#f0c050', -69.7, .3, -36, .5, 9.4, 3, { climb: 1 }).box('satin:#e8742c', -76, 4, -32.4, 11, 4, .2, { col: false }); B.sign('CHURROS', -76, 6, -32.2, 10, 2.6, { fg: '#fff3d9' }); for (const x of [-80, -72]) B.cyl('matte:#17171a', x, 0, -36, 1.3, 2.6);
+  for (const [x, t, c, f] of [[-14, 'SEE CHEESE?\nSAY CHEESE.', '#f0c050', '#7a2320'], [-86, 'LOST CAT\nANSWERS TO\nNOTHING', '#efe2c8', '#26406a'], [56, 'MIND\nTHE CRUMBS', '#2f7f8c', '#fff']]) for (const s of [-1, 1]) { B.sign(t, x * s + 4, 9.2, s * 45.5, 10, 10.6, { ry: s > 0 ? PI : 0, bg: c, fg: f }); }
+  for (const [x, z] of [[100, -40], [-100, 38], [-30, 38]]) { B.cyl('metal:#3c5a48', x, 0, z, 2.8, 8, { rt: 3.2 }); trashBag(B, x + 6, z, 2.8); }
+  // Rosie's den
+  B.box('card', 74, 0, 43, 16, 9, .5).box('card', 66, 0, 39, .5, 9, 8).box('card', 82, 0, 39, .5, 9, 8).box('card', 74, 9, 39, 17, .4, 9).box('fabric:#7a3a5a', 78, 0, 40, 6, .7, 4, { round: .3 }).box('satin:#d8352a', 69.4, 0, 41, 4, 2.6, 1.8, { round: .3 }).cyl('metal:#d6dade', 70.6, 2.6, 41, .06, 4, { col: false }); B.geo('matte:#1c1512', new THREE.CylinderGeometry(.8, .8, .2, 20), 68.6, 1.3, 40, { rx: PI / 2 }); B.sign('THIRD RAIL RADIO', 74, 10.6, 34.5, 12, 2, { bg: '#1a1012', fg: '#ff7a5a' }); B.halo('#ff7a4a', 74, 5, 38, 12, .4);
+  // stairs up
+  for (let i = 0; i < 12; i++) B.box('concrete:#c9c4ba', -111 + i * 1.6, 0, -30, 1.6, 15 - i * 1.25, 16); B.box('subtile', -103, 0, -21, 18, 27, 1); hole(B, -92.2, 0, -30, PI / 2, 2.2, '#8fb8ff'); B.box('concrete:#c9c4ba', -93, 0, -30, 1.5, 6, 6);
+  // the train
+  const tr = new THREE.Group(), T = new Builder(tr, { add() { } }); T.box('metal:#c4cad0', 0, 2.4, 0, 100, 25, 21, { col: false, round: 1.6 }).box('satin:#24495a', 0, 6, 0, 100.2, 1.6, 21.2, { col: false }); for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const x = -44 + i * 11, dr = i % 3 === 1; T.box('glow:' + (dr ? '#fff2cc' : '#ffe9b0'), x, dr ? 12 : 14, s * 10.6, dr ? 4.6 : 7.4, dr ? 9 : 7, .1, { col: false }); if (dr) T.box('metal:#7f878e', x, 4, s * 10.55, 7.4, 20, .12, { col: false }); } T.box('glow:#fff6dc', 50.1, 6, s * 7, .3, 2, 3, { col: false }).box('glow:#fff6dc', -50.1, 6, s * 7, .3, 2, 3, { col: false }); for (const x of [-34, -26, 26, 34]) T.geo('metal:#55585e', new THREE.CylinderGeometry(2.4, 2.4, 1.4, 20), x, 2.6, s * 8, { rx: PI / 2 }); } T.box('gloss:#11141a', 50.2, 14, 0, .2, 8, 15, { col: false }); T.finish(); const hl = halo('#fff0c4', 30, .8); hl.position.set(52, 7, 0); tr.add(hl); const tl = new THREE.PointLight('#fff0c4', 0, 90, 1.1); tl.position.set(58, 9, 0); tr.add(tl); tr.position.set(-400, F + .6, 0); B.scene.add(tr);
+  const items = scatter(W, 23, 40, [[-90, 108, -44, -17], [-108, 108, 17, 44], [-105, 105, -2, 2, F + 1]], ['popcorn', 'pretzel', 'candy', 'peanut', 'crumb']); items.push({ type: 'battery', id: 'battery1', x: 23.5, y: 5.4, z: -39.4 }, { type: 'battery', id: 'battery2', x: -18, y: F, z: 0 }, { type: 'battery', id: 'battery3', x: -84, y: 0, z: 36 }, { type: 'heart', x: 40, y: 0, z: -42 }, { type: 'heart', x: -8, y: 0, z: 42 }, ...shinies('sub', [[-76, 9.6, -36], [100, F, 0], [-104, 0, 42], [-40, 5.6, -41], [104, 0, 24]]));
+  return {
+    title: 'Crumb St Station', sub: 'The train does not brake for mice', bg: '#0c0d10', fog: [70, 240], hemi: ['#d8e4cc', '#3a3430', .75], sun: ['#eef4dc', .7, [10, 50, 12]], env: .3, music: 'subway',
+    spawn: { default: [-88.5, -30, PI / 2] }, exits: [{ to: 'street', x: -92, y: 0, z: -30, r: 2.4, label: 'Up to Mulberry Street', from: 'subway' }],
+    npcs: [{ id: 'rosie', name: 'Third-Rail Rosie', tribe: 'rats', x: 74, y: 0, z: 37.6, ry: PI, r: 5.5, mesh: rodent({ back: '#7a4a3c', belly: '#c9a08e', scale: 1.6, sit: .8, gear: ['headset'] }) }], items,
+    train: { mesh: tr, light: tl, F, every: 21 }, walkers: [[-24, 1, 5, 1], [25, -1, 6, 4]].map(([z, d, sp, i]) => ({ z, dir: d, sp, y: 0, x: -60 + i * 20, lim: 96, turn: 1, mesh: person({ pants: ['#26406a', '#3a3a40'][i % 2], top: ['#8a5a2c', '#5a2f4a'][i % 2], shoe: '#2b2522', robe: 1 }) })),
+  };
+}
+
+/* ============ Lucky 7 Deli ============ */
+export function bodega(B, G) {
+  const W = B.world, S = G.S, dark = S.rep.rats >= 2; room(B, -45, 45, -35, 35, 29, 'plaster:#d9c08a'); slab(B, 'tile:#e8dcc8', -45, 45, -35, 35);
+  const r = rng(9), PC = ['#d8352a', '#f0c050', '#2f7f8c', '#e8742c', '#7aa03c', '#6fb0d8', '#8a4a86', '#efe2c8', '#26406a'];
+  for (const x of [-22, -2, 18]) { B.box('metal:#d9d6cc', x, 1.2, 7, 1, 17, 34, { col: false }); for (let i = 0; i < 4; i++) { B.box('metal:#e6e3da', x, 1.2 + i * 4.4, 7, 7, .4, 34, { col: false }); for (const s of [-1, 1]) { B.box('satin:#f0c050', x + s * 3.55, 1.1 + i * 4.4, 7, .1, .7, 34, { col: false }); for (let z = -9; z < 23;) { const w = 1.1 + r() * 1.5, h = 1.7 + r() * 1.9, c = PC[r() * 9 | 0], n = 1 + (r() * 3 | 0); for (let k = 0; k < n && z < 23; k++) { if (r() < .92) r() < .4 ? B.cyl('gloss:' + c, x + s * 2, 1.6 + i * 4.4, z + w / 2, w * .44, h, { col: false, seg: 12 }) : B.box('satin:' + c, x + s * 2, 1.6 + i * 4.4, z + w / 2, 2.2, h, w - .12, { col: false }); z += w; } } } } W.add({ x0: x - 3.5, x1: x + 3.5, y0: 1.15, y1: 18.4, z0: -10, z1: 24 }); for (const z of [-9, 23]) B.box('metal:#8a8a88', x, 0, z, 6, 1.2, .8, { col: false }); }
+  // deli counter
+  B.box('satin:#b3322a', 8, .9, -28.6, 52, 5, 8).box('metal:#d6dade', 8, 5.9, -29, 52, .5, 9).box('metal:#d6dade', 8, 11.6, -29.6, 52, .5, 8, { col: false }).box('glass:#dcf0f4', 8, 6.4, -24.8, 52, 5.2, .25, { col: false }); W.add({ x0: -18, x1: 34, y0: .9, y1: 12.1, z0: -33.6, z1: -24.6 }); for (let i = 0; i < 16; i++) { const x = -15 + i * 3.1, k = i % 4; if (k === 0) B.cyl('satin:#c4574a', x, 6.4, -28, 1.2, 2.2, { col: false }); else if (k === 1) B.box('satin:#f6b42c', x, 6.4, -28, 2.4, 2, 3, { col: false, round: .2 }); else if (k === 2) B.ball('satin:#f4ead2', x, 7.4, -28, 1.2); else B.geo('satin:#8a2f2a', new THREE.CapsuleGeometry(.6, 2.2, 4, 10), x, 7, -28, { rx: PI / 2 }); } B.box('glow:#fff4d8', 8, 11.3, -25.4, 50, .25, .4, { col: false });
+  B.sign('DELI', 8, 24, -34.8, 20, 6.4, { bg: '#b3201a', fg: '#ffe9a8', glow: 1 }); for (const [x, t] of [[-10, 'BACON EGG\n& CHEESE\n$5.50'], [26, 'HOT COFFEE\n$1.75\nNO MICE']]) B.sign(t, x, 21, -34.8, 12, 9, { bg: '#17211c', fg: '#f4ead2' });
+  B.box('metal:#c9ced6', -8, 12.1, -30, 5, 3, 4).cyl('metal:#e6eaee', -6.4, 13, -28, 2, .4, { col: false }); B.box('satin:#26282d', 26, 12.1, -29.4, 4, 3, 3); B.box('grain:#c58f52', 12, 12.1, -28.6, 4.6, .3, 3.8);
+  // crate stairs at the west end
+  [[-30.2, 2.4, '#2d5fa8'], [-30.2, 4.8, '#c9583c'], [-25.35, 7.2, '#2d5fa8'], [-20.45, 9.8, '#7aa03c']].forEach(([x, h, c], i) => { const z = i ? -29.6 : -24.6; for (let y = 0; y < h - .1; y += 2.42) B.box('satin:' + c, x, y, z, 4.8, 2.3, 4.8, { col: false, round: .2 }); B.solid(x, 0, z, 4.8, h, 4.8); });
+  if (S.rep.squirrels >= 2) { B.box('matte:#d8b878', 14, .3, -24.3, .6, 11.9, .6, { climb: 1 }); B.halo('#ffcf7a', 14, 4, -23.8, 7, .4); }
+  // fridges, register, ATM, door, cat bed
+  for (let i = 0; i < 3; i++) { const z = -14 + i * 11; B.box('satin:#26282d', -41.5, 0, z, 7, 22, 10.6).box('glow:#e4f4ff', -37.95, 2, z, .1, 18, 9.4, { col: false }); for (let k = 0; k < 24; k++) B.cyl('gloss:' + PC[k * 7 % 9], -37.6, 2.4 + (k / 6 | 0) * 4.5, z - 3.9 + (k % 6) * 1.55, .55, 3, { col: false, seg: 10 }); B.box('glass:#cfe8f4', -37.1, 2, z, .1, 18, 9.4, { col: false }); }
+  if (!dark) B.light('#bfe2ff', -33, 11, -3, 90, 40);
+  B.box('grain:#8a5c34', 38, 0, 8, 7, 11, 18, { climb: 1 }).box('metal:#4a4e57', 38, 11, 12, 4, 3, 4).box('gloss:#f0c050', 38, 11, 4, 4, 4, 3, { climb: 1 }); B.sign('LOTTO', 34.4, 6, 8, 12, 4, { ry: -PI / 2, bg: '#2d5fa8', fg: '#ffe46a' });
+  B.box('gloss:#0d1424', 0, 7, 34.9, 60, 17, .4, { col: false }); B.sign('OPEN 24H', -12, 18, 34.5, 14, 4, { ry: PI, glow: 1, fg: '#ff4a3a', neon: 1 }); B.box('satin:#1f5a46', 34, 0, 34.7, 11, 24, .8, { col: false }).box('glass:#bcd0e0', 34, 4, 34.2, 8, 18, .2, { col: false }); B.box('fabric:#7a3a5a', 38, 0, 27, 8, 1.2, 6, { round: .5 }); B.sign('PAPAYA', 38, .7, 23.94, 5, 1, { ry: PI, fg: '#ffe7b0' });
+  for (const [x, z] of [[-42, -26], [40, -28], [41, -20]]) carton(B, x, 0, z, 5, 5, 5); B.box('fabric:#c49a6a', -8, 0, 31, 6, 2, 3.6, { round: .8 }).box('fabric:#c49a6a', -1.6, 0, 31.4, 6, 2, 3.6, { round: .8 }); 
+  B.box('metal:#5c646b', -41, 0, 29, 7, .1, 7, { col: false }); hole(B, -45, 0, 29, PI / 2, 1.8, '#8fb8ff');
+  for (const [x, z] of [[-14, -8], [22, -8], [4, 20]]) { B.box('glow:' + (dark ? '#2a3038' : '#f8fbe8'), x, 28.3, z, 14, .5, 3, { col: false }); B.light(dark ? '#7f9cf0' : '#ffeccb', x, 23, z, dark ? 34 : 75, 58); } B.light('#ff6a5a', -12, 15, 30, 60, 34);
+  const items = scatter(W, 33, 40, [[-40, 42, -20, 33], [-15, 32, -33, -26, 13]], ['candy', 'pretzel', 'grape', 'peanut', 'cereal', 'popcorn']); items.push({ type: 'manchego', id: 'manchego', x: 12, y: 12.4, z: -28.6 }, { type: 'heart', x: -22, y: 0, z: 18 }, { type: 'heart', x: 18, y: 0, z: -4 }, ...shinies('bod', [[38, 15, 4], [-2, 0, 7], [26, 15.1, -29.4], [38, 1.2, 27], [-42, 5, -26]]));
+  return {
+    title: 'Lucky 7 Deli', sub: 'Open 24 hours. So is the cat.', bg: '#0f0d12', fog: [70, 190], hemi: dark ? ['#8fa4e0', '#2a2430', .5] : ['#fff0d4', '#5a4a40', .62], sun: [dark ? '#9fb4f0' : '#fff0d0', dark ? .4 : .6, [14, 40, 10]], env: dark ? .12 : .3, music: 'heist', dark,
+    spawn: { default: [-41.5, 29, PI / 2] }, exits: [{ to: 'street', x: -45, y: 0, z: 29, r: 2.2, label: 'Out through the cellar hatch', from: 'bodega' }], npcs: [], items, traps: [[-32, -12], [8, 30], [28, -14]],
+    hunters: [{ name: 'Papaya', mesh: cat(), path: [[-32, -17], [28, -17], [28, 28], [8, 27], [8, -16], [-12, -16], [-12, 27], [-32, 25]], speed: 6.5, chase: 14.5, sight: dark ? 24 : 40, fov: .95, eye: 4.6, r: 1.5, h: 5, reach: 3.6, dmg: 1, hear: 20, cat: 1, bark: ['Mrrrow.', 'Papaya has seen you.', 'The bell on her collar goes quiet.'] }],
+  };
+}
+export const MAPS = { burrow, apartment, street, alley, park, subway, bodega };

@@ -1,0 +1,35 @@
+# Small Hours
+
+A 3D browser adventure played through the eyes of Pip, a mouse in New York. Raid Apartment 4B, dodge taxis and a bodega cat, and make deals with rats, squirrels and pigeons to put a midwinter feast together.
+
+## Run it
+
+There is no build step. Serve the folder and open it:
+
+```
+npx http-server -c-1
+```
+
+It needs a server because browsers block JavaScript modules opened straight from disk. three.js and the fonts load from public CDNs, so you need to be online.
+
+## Controls
+
+WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use a hole, Q sniff, V switch camera. Touch controls appear on phones.
+
+## Where things are
+
+| File | What it holds |
+| --- | --- |
+| `js/main.js` | Game loop, player movement, dangers, HUD, saving |
+| `js/maps.js` | The seven places |
+| `js/story.js` | Quests, trades and dialogue |
+| `js/critters.js` | Animals, people and vehicles |
+| `js/items.js` | Food, shinies and quest objects |
+| `js/core.js` | Textures, map builder and physics |
+| `js/audio.js` | Synthesised sound and music |
+
+One unit is about 8 cm.
+
+## Making changes
+
+Every change goes on its own branch and in its own pull request into `main`.
