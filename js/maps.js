@@ -92,7 +92,7 @@ export function burrow(B, G) {
     if (S.flags.rosie_love) N.push({ id: 'g4', name: 'Rosie and Knuckles', tribe: 'rats', x: 5, y: 0, z: 6.8, ry: PI, mesh: rodent({ back: '#7a4a3c', belly: '#c9a08e', scale: 1.4, sit: .8, gear: ['headset'] }) });
   }
   return {
-    title: 'The Baseboard', sub: 'Home, behind the wall of 4B', bg: '#1c0f0a', fog: [30, 90], hemi: ['#ffdcae', '#5a3426', 1.05], sun: ['#ffd9a0', 1.1, [6, 18, 8]], env: .35,
+    title: 'The Baseboard', sub: 'Home, behind the wall of 4B', bg: '#1c0f0a', fog: [30, 90], hemi: ['#ffdcae', '#5a3426', .42], sun: ['#ffcf94', 3.4, [7, 15, 9]], env: .08, lamps: .8, look: { ex: .98, dark: 1.5, dust: .0077, sat: .6 },
     spawn: { start: [-1.8, -.6, PI * 1.12], apartment: [-12.6, -5.5, PI / 2], street: [12.6, 4, -PI / 2], default: [1, 7.6, PI] },
     exits: [{ to: 'apartment', x: -15, y: 0, z: -5.5, r: 1.4, label: 'Squeeze into Apartment 4B', from: 'burrow' }, { to: 'street', x: 15, y: 0, z: 4, r: 1.4, label: 'Head out to Mulberry Street', from: 'burrow', lock: () => S.stage < 3 && 'Mama wants you home until the larder is full.' }],
     npcs: N, items: scatter(W, 21, 4, [[-9, 10, 4.5, 8]], ['crumb']), safe: true, music: 'home',
@@ -162,7 +162,7 @@ export function apartment(B, G) {
   const items = scatter(W, 5, 34, [[-54, -8, -29, 38], [-4, 54, -28, 38], [-54, -12, -39, -31.5, 12], [-40, -16, -2, 12, 10]], ['crumb', 'crumb', 'cereal', 'cereal', 'peanut', 'grape', 'popcorn', 'candy']);
   items.push({ type: 'cheddar', id: 'cheddar', x: -19.4, y: 11.4, z: -35 }, { type: 'strawberry', id: 'strawberry', x: -23.4, y: 9.76, z: 7.8 }, { type: 'heel', id: 'heel', x: 24, y: 6.15, z: 7 }, { type: 'star', id: 'star', x: 52, y: 26.1, z: -6 }, { type: 'harmonica', id: 'harmonica', x: 28, y: 0, z: 34 }, { type: 'heart', x: -45, y: 0, z: -34 }, { type: 'heart', x: 38, y: 0, z: 33 }, ...shinies('apt', [[-52, 11.05, -34], [-5.5, 24.8, -34], [27, 6.9, 31], [53.5, .2, 12], [-32, 0, -34]]));
   return {
-    title: 'Apartment 4B', sub: 'The giant is still awake', bg: '#0d0a10', fog: [70, 190], hemi: ['#ffcf9e', '#40303a', .62], sun: ['#ffc98a', .7, [-10, 40, 14]], env: .22, music: 'sneak',
+    title: 'Apartment 4B', sub: 'The giant is still awake', bg: '#0d0a10', fog: [70, 190], hemi: ['#ffcf9e', '#40303a', .17], sun: ['#ffe0b4', 6, [-24, 36, 19]], env: .045, lamps: .42, look: { ex: .82, dark: 2.2, dust: .011, sat: .56 }, music: 'sneak',
     spawn: { default: [-53.4, 32.5, PI / 2] }, exits: [{ to: 'burrow', x: -56, y: 0, z: 32.5, r: 1.7, label: 'Slip back behind the wall', from: 'apartment' }], npcs: [], items,
     traps: [[-12, -26], [-50, 6], [6, 30], [31, -28.5], [-44, 34]],
     hunters: [{ name: 'The Giant', mesh: guy, path: [[-46, -20], [-8, -20], [-2, 22], [-46, 24.5], [-49, -4]], speed: 6.5, chase: 10.5, sight: 40, fov: .75, eye: 18, r: 2, h: 22, reach: 3, dmg: 1, hear: 18, human: 1, bark: ['Is that a MOUSE?!', 'Not again. NOT AGAIN.', 'Honey, get the broom!'] }],
@@ -212,7 +212,7 @@ export function street(B, G) {
   items.push({ type: 'fry', id: 'fry1', x: 66, y: Y, z: -18 }, { type: 'fry', id: 'fry2', x: -46, y: 0, z: 2 }, { type: 'fry', id: 'fry3', x: 58, y: Y, z: 80 }, { type: 'heart', x: 32, y: 0, z: 2 }, { type: 'heart', x: -81, y: Y, z: 91 }, ...shinies('str', [[-36, 11.5, -41.5], [-108, 0, 3], [122, Y, -34], [-140, Y, 88], [26, 0, 35]]));
   const P = ['#26406a', '#5a2f2a', '#3a4a3a', '#6a5a3a', '#4a3a5a', '#22252c'], coatP = (i) => person({ pants: P[(i + 2) % 6], top: P[i % 6], shoe: ['#2b2522', '#7a4a28', '#ddd6c8'][i % 3], skin: ['#c98f6b', '#8a5a3c', '#e8b898'][i % 3], robe: i % 2, phone: i % 3 === 0 });
   return {
-    title: 'Mulberry Street', sub: 'Look both ways. Then look up.', bg: '#1b2038', fog: [90, 300], hemi: ['#8ea6e0', '#4a3a3c', .95], sun: ['#a9bdf5', .9, [30, 60, 40]], env: .3, snow: 1, music: 'street', outdoor: 1,
+    title: 'Mulberry Street', sub: 'Look both ways. Then look up.', bg: '#1b2038', fog: [90, 300], hemi: ['#8ea6e0', '#4a3a3c', .3], sun: ['#c4cfee', 2.4, [30, 52, 38]], env: .08, lamps: .75, look: { ex: 1.2, dark: 1.5, dust: .0066, sat: .6 }, snow: 1, music: 'street', outdoor: 1,
     spawn: { default: [-53, -40.5, 0], burrow: [-53, -40.5, 0], alley: [-74, -39.5, 0], bodega: [26, 78, PI], park: [127, 90, PI], subway: [105, -28, -PI / 2] },
     exits: [{ to: 'burrow', x: -53, y: Y, z: -44, r: 2, label: 'Home, behind the baseboard' }, { to: 'alley', x: -74, y: Y, z: -44, r: 2.2, label: 'Enter the alley', lock: () => S.stage < 4 && 'Knuckles folds his arms. Nobody walks in for free.' }, { to: 'park', x: 127, y: Y, z: 95.4, r: 2.6, label: 'Into Tompkins Green', lock: () => S.stage < 5 && 'Squirrel country. You have no business there yet.' }, { to: 'subway', x: 111.4, y: Y, z: -28, r: 2.8, label: 'Down to the subway', lock: () => S.stage < 7 && 'The turnstile rats want a MetroCard.' }, { to: 'bodega', x: 26, y: Y + .5, z: 84.4, r: 2.2, label: 'Through the cellar hatch', lock: () => S.stage < 9 && 'Locked. There must be a key somewhere.' }],
     npcs: [
@@ -250,7 +250,7 @@ export function alley(B, G) {
   const thug = (i) => rodent({ back: ['#3f3936', '#5a4e48'][i], belly: '#857870', fat: 1.2, scale: 1.6, ear: .8, gear: [i ? 'scarf=#d8352a' : 'cap=#222222'] });
   const vis = !S.flags.heap_ok;
   return {
-    title: 'The Heap', sub: 'Rat country. Mind your manners.', bg: '#120f1c', fog: [60, 210], hemi: ['#7f8cc4', '#4a3230', .9], sun: ['#8fa4e8', .55, [12, 60, 30]], env: .28, snow: 1, music: 'heap', outdoor: 1,
+    title: 'The Heap', sub: 'Rat country. Mind your manners.', bg: '#120f1c', fog: [60, 210], hemi: ['#7f8cc4', '#4a3230', .3], sun: ['#aebce8', 2.2, [14, 60, 30]], env: .08, lamps: .7, look: { ex: 1.25, dark: 1.5, dust: .0088, sat: .6 }, snow: 1, music: 'heap', outdoor: 1,
     spawn: { default: [0, 66.5, PI] }, exits: [{ to: 'street', x: 0, y: 0, z: 70, r: 2.4, label: 'Back to Mulberry Street', from: 'alley' }],
     npcs: [
       { id: 'don', name: 'Don Provolone', tribe: 'rats', x: 0, y: 2.9, z: D - 7.4, ry: 0, r: 7, mesh: rodent({ back: '#4a4442', belly: '#8d8078', fat: 1.5, scale: 3, sit: .85, ear: .8, gear: ['fedora', 'chain'] }) },
@@ -290,7 +290,7 @@ export function park(B, G) {
   for (const [i, p] of [[-30, -5], [52, -18], [-66, -58], [62, 58], [-8, -86]].entries()) items.push({ type: 'acorn', id: 'acorn' + (i + 1), x: p[0], y: 0, z: p[1] });
   items.push({ type: 'cap', id: 'cap', x: ox, y: 20.7, z: oz + 12.4, show: () => !S.flags.cap_gone }, { type: 'daisy', id: 'daisy', x: -66, y: 0, z: -84 }, { type: 'heart', x: 18, y: 0, z: 11 }, { type: 'heart', x: -60, y: 0, z: 44 }, ...shinies('prk', [[-45, 12, 21.4], [62, 5.5, 38], [88, 0, -88], [-78, 6, -78], [-88, 0, 88]]));
   return {
-    title: 'Tompkins Green', sub: 'Stay near cover. Something circles above.', bg: '#1d2745', fog: [80, 260], hemi: ['#a4b8f0', '#46503c', 1.05], sun: ['#c3d2ff', 1.2, [40, 70, 20]], env: .3, snow: 1, music: 'park', outdoor: 1, ice: [52, -18, 18.6],
+    title: 'Tompkins Green', sub: 'Stay near cover. Something circles above.', bg: '#1d2745', fog: [80, 260], hemi: ['#a4b8f0', '#46503c', .36], sun: ['#cdd8fb', 3, [44, 52, 22]], env: .08, lamps: .8, look: { ex: 1.15, dark: 1.45, dust: .0055, sat: .6 }, snow: 1, music: 'park', outdoor: 1, ice: [52, -18, 18.6],
     spawn: { default: [0, 90, PI] }, exits: [{ to: 'street', x: 0, y: 0, z: 95, r: 2.6, label: 'Back to Mulberry Street', from: 'park' }],
     npcs: [
       { id: 'chestnut', name: 'Madame Chestnut', tribe: 'squirrels', x: ox, y: 2.48, z: oz + 22, ry: 0, r: 6, mesh: rodent({ back: '#7d7a78', belly: '#efe9e0', tail: 'bushy', sit: .9, scale: 1.7, gear: ['pearls'] }) },
@@ -325,7 +325,7 @@ export function subway(B, G) {
   const tr = new THREE.Group(), T = new Builder(tr, { add() { } }); T.box('metal:#c4cad0', 0, 2.4, 0, 100, 25, 21, { col: false, round: 1.6 }).box('satin:#24495a', 0, 6, 0, 100.2, 1.6, 21.2, { col: false }); for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const x = -44 + i * 11, dr = i % 3 === 1; T.box('glow:' + (dr ? '#fff2cc' : '#ffe9b0'), x, dr ? 12 : 14, s * 10.6, dr ? 4.6 : 7.4, dr ? 9 : 7, .1, { col: false }); if (dr) T.box('metal:#7f878e', x, 4, s * 10.55, 7.4, 20, .12, { col: false }); } T.box('glow:#fff6dc', 50.1, 6, s * 7, .3, 2, 3, { col: false }).box('glow:#fff6dc', -50.1, 6, s * 7, .3, 2, 3, { col: false }); for (const x of [-34, -26, 26, 34]) T.geo('metal:#55585e', new THREE.CylinderGeometry(2.4, 2.4, 1.4, 20), x, 2.6, s * 8, { rx: PI / 2 }); } T.box('gloss:#11141a', 50.2, 14, 0, .2, 8, 15, { col: false }); T.finish(); const hl = halo('#fff0c4', 30, .8); hl.position.set(52, 7, 0); tr.add(hl); const tl = new THREE.PointLight('#fff0c4', 0, 90, 1.1); tl.position.set(58, 9, 0); tr.add(tl); tr.position.set(-400, F + .6, 0); B.scene.add(tr);
   const items = scatter(W, 23, 40, [[-90, 108, -44, -17], [-108, 108, 17, 44], [-105, 105, -2, 2, F + 1]], ['popcorn', 'pretzel', 'candy', 'peanut', 'crumb']); items.push({ type: 'battery', id: 'battery1', x: 23.5, y: 5.4, z: -39.4 }, { type: 'battery', id: 'battery2', x: -18, y: F, z: 0 }, { type: 'battery', id: 'battery3', x: -84, y: 0, z: 36 }, { type: 'heart', x: 40, y: 0, z: -42 }, { type: 'heart', x: -8, y: 0, z: 42 }, ...shinies('sub', [[-76, 9.6, -36], [100, F, 0], [-104, 0, 42], [-40, 5.6, -41], [104, 0, 24]]));
   return {
-    title: 'Crumb St Station', sub: 'The train does not brake for mice', bg: '#0c0d10', fog: [70, 240], hemi: ['#d8e4cc', '#3a3430', .75], sun: ['#eef4dc', .7, [10, 50, 12]], env: .3, music: 'subway',
+    title: 'Crumb St Station', sub: 'The train does not brake for mice', bg: '#0c0d10', fog: [70, 240], hemi: ['#d8e4cc', '#3a3430', .2], sun: ['#f1f0d2', 3.8, [16, 46, 14]], env: .06, lamps: .5, look: { ex: 1.1, dark: 1.7, dust: .0088, sat: .56 }, music: 'subway',
     spawn: { default: [-88.5, -30, PI / 2] }, exits: [{ to: 'street', x: -92, y: 0, z: -30, r: 2.4, label: 'Up to Mulberry Street', from: 'subway' }],
     npcs: [{ id: 'rosie', name: 'Third-Rail Rosie', tribe: 'rats', x: 74, y: 0, z: 37.6, ry: PI, r: 5.5, mesh: rodent({ back: '#7a4a3c', belly: '#c9a08e', scale: 1.6, sit: .8, gear: ['headset'] }) }], items,
     train: { mesh: tr, light: tl, F, every: 21 }, walkers: [[-24, 1, 5, 1], [25, -1, 6, 4]].map(([z, d, sp, i]) => ({ z, dir: d, sp, y: 0, x: -60 + i * 20, lim: 96, turn: 1, mesh: person({ pants: ['#26406a', '#3a3a40'][i % 2], top: ['#8a5a2c', '#5a2f4a'][i % 2], shoe: '#2b2522', robe: 1 }) })),
@@ -354,7 +354,7 @@ export function bodega(B, G) {
   for (const [x, z] of [[-14, -8], [22, -8], [4, 20]]) { B.box('glow:' + (dark ? '#2a3038' : '#f8fbe8'), x, 28.3, z, 14, .5, 3, { col: false }); B.light(dark ? '#7f9cf0' : '#ffeccb', x, 23, z, dark ? 34 : 75, 58); } B.light('#ff6a5a', -12, 15, 30, 60, 34);
   const items = scatter(W, 33, 40, [[-40, 42, -20, 33], [-15, 32, -33, -26, 13]], ['candy', 'pretzel', 'grape', 'peanut', 'cereal', 'popcorn']); items.push({ type: 'manchego', id: 'manchego', x: 12, y: 12.4, z: -28.6 }, { type: 'heart', x: -22, y: 0, z: 18 }, { type: 'heart', x: 18, y: 0, z: -4 }, ...shinies('bod', [[38, 15, 4], [-2, 0, 7], [26, 15.1, -29.4], [38, 1.2, 27], [-42, 5, -26]]));
   return {
-    title: 'Lucky 7 Deli', sub: 'Open 24 hours. So is the cat.', bg: '#0f0d12', fog: [70, 190], hemi: dark ? ['#8fa4e0', '#2a2430', .5] : ['#fff0d4', '#5a4a40', .62], sun: [dark ? '#9fb4f0' : '#fff0d0', dark ? .4 : .6, [14, 40, 10]], env: dark ? .12 : .3, music: 'heist', dark,
+    title: 'Lucky 7 Deli', sub: 'Open 24 hours. So is the cat.', bg: '#0f0d12', fog: [70, 190], hemi: dark ? ['#8fa4e0', '#2a2430', .2] : ['#fff0d4', '#5a4a40', .2], sun: [dark ? '#9fb4f0' : '#fff0d0', dark ? 1.1 : 4.4, [18, 38, 12]], env: dark ? .04 : .06, lamps: dark ? .8 : .5, look: { ex: .92, dark: 1.9, dust: .0099, sat: .6 }, music: 'heist', dark,
     spawn: { default: [-41.5, 29, PI / 2] }, exits: [{ to: 'street', x: -45, y: 0, z: 29, r: 2.2, label: 'Out through the cellar hatch', from: 'bodega' }], npcs: [], items, traps: [[-32, -12], [8, 30], [28, -14]],
     hunters: [{ name: 'Papaya', mesh: cat(), path: [[-32, -17], [28, -17], [28, 28], [8, 27], [8, -16], [-12, -16], [-12, 27], [-32, 25]], speed: 6.5, chase: 14.5, sight: dark ? 24 : 40, fov: .95, eye: 4.6, r: 1.5, h: 5, reach: 3.6, dmg: 1, hear: 20, cat: 1, bark: ['Mrrrow.', 'Papaya has seen you.', 'The bell on her collar goes quiet.'] }],
   };

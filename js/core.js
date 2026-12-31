@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { wear } from './look.js';
 export { THREE, RoundedBoxGeometry };
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -42,7 +43,7 @@ const TEX = {
   tile: g => {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#e9e2d3' : '#4d6f73'; g.fillRect(i * 128, j * 128, 128, 128); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(i * 128 + 5, j * 128 + 5, 118, 40); }
     g.fillStyle = '#6d655a'; for (let i = 0; i < 4; i++) { g.fillRect(i * 128, 0, 5, 512); g.fillRect(0, i * 128, 512, 5); }
-    speckle(g, 512, 512, 900, ['#3a2f22', '#fff'], .1);
+    speckle(g, 512, 512, 2600, ['#3a2f22', '#fff'], .14, .8);
   },
   subtile: g => { // white station / backsplash tile
     g.fillStyle = '#b8b3a6'; g.fillRect(0, 0, 512, 512); const r = rng(4);
@@ -55,12 +56,12 @@ const TEX = {
     speckle(g, 512, 512, 2600, ['#1b0f0b', '#d8a080'], .13, 3);
   },
   concrete: g => {
-    g.fillStyle = '#8d8a86'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 6000, ['#3b3835', '#d8d4cc', '#6a6661'], .16, 3);
+    g.fillStyle = '#8d8a86'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 14000, ['#3b3835', '#d8d4cc', '#6a6661'], .2, .8);
     g.strokeStyle = 'rgba(40,36,34,.6)'; g.lineWidth = 5; g.strokeRect(0, 0, 512, 512);
-    const r = rng(5); for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(30,26,26,.4)'; g.beginPath(); g.ellipse(r() * 512, r() * 512, 5 + r() * 9, 4 + r() * 7, r() * 3, 0, 7); g.fill(); }
+    const r = rng(5); for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(30,26,26,.3)'; g.beginPath(); g.ellipse(r() * 512, r() * 512, 2 + r() * 5, 2 + r() * 4, r() * 3, 0, 7); g.fill(); }
   },
   asphalt: g => {
-    g.fillStyle = '#34343a'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 9000, ['#15151a', '#85858c', '#4a4a52'], .22, 3);
+    g.fillStyle = '#34343a'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 20000, ['#15151a', '#85858c', '#4a4a52'], .3, 1);
     g.strokeStyle = 'rgba(12,12,16,.7)'; g.lineWidth = 3; g.beginPath(); g.moveTo(40, 0); g.bezierCurveTo(130, 160, 20, 260, 180, 512); g.stroke();
   },
   grass: g => {
@@ -72,7 +73,7 @@ const TEX = {
   plaster: g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 4000, ['#000', '#fff', '#888'], .045, 5); },
   fabric: g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.globalAlpha = .13; g.fillStyle = '#000'; for (let i = 0; i < 256; i += 4) { g.fillRect(i, 0, 2, 256); g.fillRect(0, i, 256, 2); } g.globalAlpha = 1; },
   marble: g => {
-    g.fillStyle = '#dcd8d2'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 5000, ['#6d665f', '#fff', '#2e2a28'], .22, 4);
+    g.fillStyle = '#a9a39a'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 16000, ['#6d665f', '#fff', '#2e2a28'], .26, 1);
   },
   card: g => { g.fillStyle = '#b98a58'; g.fillRect(0, 0, 256, 256); g.globalAlpha = .1; g.fillStyle = '#5c3a1a'; for (let i = 0; i < 256; i += 8) g.fillRect(i, 0, 3, 256); g.globalAlpha = 1; speckle(g, 256, 256, 700, ['#6b4523', '#e0b888'], .16, 3); },
   bark: g => { g.fillStyle = '#55402f'; g.fillRect(0, 0, 512, 512); const r = rng(6); for (let i = 0; i < 420; i++) { g.fillStyle = i % 2 ? 'rgba(24,14,8,.5)' : 'rgba(140,112,84,.3)'; const x = r() * 512, y = r() * 512; g.fillRect(x, y, 3 + r() * 6, 30 + r() * 80); } },
@@ -85,10 +86,15 @@ const TEX = {
 // family: [texture, world units per tile, roughness, metalness, extra]
 const FAM = {
   matte: [0, 1, .9, 0], gloss: [0, 1, .22, .05], satin: [0, 1, .5, .05], metal: [0, 1, .38, .75],
-  wood: ['wood', 16, .55, 0], grain: ['grain', 10, .6, 0], tile: ['tile', 20, .3, 0], subtile: ['subtile', 12, .25, 0],
-  brick: ['brick', 14, .95, 0], concrete: ['concrete', 24, .85, 0], asphalt: ['asphalt', 30, .5, .1], grass: ['grass', 18, 1, 0],
-  snow: ['snow', 20, .9, 0], plaster: ['plaster', 20, .95, 0], fabric: ['fabric', 4, 1, 0], marble: ['marble', 14, .25, 0],
+  wood: ['wood', 16, .55, 0], grain: ['grain', 10, .6, 0], tile: ['tile', 20, .44, 0], subtile: ['subtile', 12, .25, 0],
+  brick: ['brick', 14, .95, 0], concrete: ['concrete', 24, .85, 0], asphalt: ['asphalt', 30, .74, 0], grass: ['grass', 18, 1, 0],
+  snow: ['snow', 20, .9, 0], plaster: ['plaster', 20, .95, 0], fabric: ['fabric', 4, 1, 0], marble: ['marble', 14, .4, 0],
   card: ['card', 6, .95, 0], bark: ['bark', 14, 1, 0], rug: ['rug', 16, 1, 0],
+};
+// how dirty and how rough to the touch each family is; see wear() in look.js
+const WEAR = {
+  gloss: { amt: .45, bump: .004 }, satin: { amt: .8, bump: .01 }, metal: { amt: .7, bump: .006 }, wood: { bump: .022 }, grain: { bump: .022 }, tile: { bump: .02 }, subtile: { bump: .025 },
+  brick: { bump: .09 }, concrete: { bump: .06 }, asphalt: { bump: .05 }, grass: { bump: .12 }, snow: { amt: .5, bump: .06 }, plaster: { amt: .9, bump: .03 }, fabric: { bump: .009 }, marble: { amt: .5, bump: .004 }, card: { bump: .03 }, bark: { bump: .16 }, rug: { bump: .03 },
 };
 const texCache = {}, matCache = {};
 export function mat(fam) {
@@ -101,6 +107,7 @@ export function mat(fam) {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: me });
     if (t) m.map = texCache[t] ||= canvasTex(TEX[t] === TEX.fabric || TEX[t] === TEX.card ? 256 : 512, TEX[t] === TEX.fabric || TEX[t] === TEX.card ? 256 : 512, TEX[t]);
   }
+  if (FAM[fam]) wear(m, WEAR[fam] || {});
   return matCache[fam] = m;
 }
 const glowTex = canvasTex(128, 128, g => { const a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(.25, 'rgba(255,255,255,.42)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); }, false);

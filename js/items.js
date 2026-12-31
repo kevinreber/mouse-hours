@@ -1,7 +1,7 @@
 // Food, shinies and quest objects.
 import { THREE, RoundedBoxGeometry, halo } from './core.js';
 const S = (c, r = .7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-const A = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; };
+const A = (g, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
 const cyl = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n), sph = (r, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b), box = (w, h, d, r = .04) => new RoundedBoxGeometry(w, h, d, 3, r);
 const wedge = (r, h, a) => new THREE.CylinderGeometry(r, r, h, 12, 1, false, -a / 2, a);
 const cheese = (g, c) => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(1.3, .42); sh.lineTo(1.3, -.42); const m = S(c, .5); A(g, new THREE.ExtrudeGeometry(sh, { depth: .6, bevelEnabled: true, bevelSize: .03, bevelThickness: .03 }).rotateX(-1.5708), m, -.6, .02, 0); for (const [x, y, z, r] of [[.1, .66, .06, .1], [.4, .66, -.12, .13], [.72, .3, .1, .16], [.72, .45, -.2, .1]]) A(g, sph(r), S('#c98a17', .8), x, y, z); };
