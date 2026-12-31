@@ -23,6 +23,7 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/main.js` | Game loop, player movement, dangers, HUD, saving |
 | `js/maps.js` | The seven places |
 | `js/story.js` | Quests, trades and dialogue |
+| `js/friday.js` | Pest control Friday: Frank, his traps and Nib's rescue |
 | `js/critters.js` | Animals |
 | `js/car.js` | Cars and taxis |
 | `js/assets.js` | Loads the files in `assets/`, places furniture, and walks the people |

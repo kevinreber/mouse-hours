@@ -12,6 +12,7 @@ const NEED = {
   street: ['people/suit', 'people/jacket', 'models/outdoor.table-set', 'models/planter.box-low', 'models/plant.floor-02'],
   alley: ['models/chair.shell-stacking', 'models/stool.bar-metal', 'models/planter.box-low'],
   park: [], subway: ['people/suit', 'people/woman'],
+  friday: ['people/jacket'], // extra for 4B on pest control night
   bodega: ['models/stool.bar-metal', 'models/plant.table'],
 };
 const got = {}, wait = {}, tex = {};
