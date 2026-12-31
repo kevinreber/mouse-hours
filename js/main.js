@@ -326,4 +326,4 @@ async function boot() {
 }
 window.claude?.hot?.snapshot?.(() => ({ save: mode === 'title' ? saved : S }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => { if (d?.save) saved = d.save; boot(); }); else boot();
-window.__game = { G, P, W: () => W, get L() { return L; }, get S() { return S; }, set S(v) { S = v; }, get mode() { return mode; }, get hunters() { return hunters; }, get items() { return items; }, get npcs() { return npcs; }, go, step, keys, pref, setView, sniff, use, hurt, R, cam, talk, test() { testing = true; } };
+window.__game = { G, P, W: () => W, get L() { return L; }, get S() { return S; }, set S(v) { S = v; }, get mode() { return mode; }, get hunters() { return hunters; }, get items() { return items; }, get npcs() { return npcs; }, go, step, keys, pref, setView, sniff, use, hurt, R, cam, pic, talk, test() { testing = true; } };
