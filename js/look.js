@@ -1,5 +1,5 @@
 // The look: worn surfaces, light shafts, contact shadows, bloom, grain and colour grading.
-// Everything is computed in shaders, so there are no image files to load.
+// Everything here is computed in shaders.
 import * as THREE from 'three';
 
 /* ---------- worn surfaces ---------- */

@@ -1,4 +1,4 @@
-// Every character is built here from lofted shapes: mice, rats, squirrels, pigeons, cat, people, hawk, cars.
+// Every character is built here from lofted shapes: mice, rats, squirrels, pigeons, cat and hawk. People are in assets.js, cars in car.js.
 // Models face +z. Each returned group has userData.anim(t, speed, dt).
 import { THREE, RoundedBoxGeometry, rng, halo, canvasTex } from './core.js';
 import { wear } from './look.js';
@@ -113,26 +113,6 @@ export function cat(o = {}) {
   return g;
 }
 
-export function human(o = {}) {
-  const { pants = '#3c4a66', top = '#a8433a', shoe = '#ddd6c8', skin = '#c98f6b', hair = '#2a1c18', robe = false } = o;
-  const g = new THREE.Group(), legs = [], arms = [], P = std(pants, 1), T = std(top, 1), K = std(skin, .8), S = std(shoe, .7);
-  for (const s of [-1, 1]) {
-    const l = new THREE.Group(); l.position.set(s * 1.35, 11, 0);
-    l.add(mesh(new THREE.CylinderGeometry(1.35, 1, 5.4, 14), P, 0, -2.7, 0)); const kn = new THREE.Group(); kn.position.y = -5.3; l.add(kn);
-    kn.add(mesh(new THREE.CylinderGeometry(1.05, .95, 4.6, 14), P, 0, -2.2, 0)); const sh = mesh(new RoundedBoxGeometry(1.75, 1.25, 4, 4, .55), S, 0, -5.05, .75); kn.add(sh); kn.add(mesh(new RoundedBoxGeometry(1.85, .3, 4.1, 2, .12), std('#2b2522'), 0, -5.55, .75));
-    l.userData.k = kn; g.add(l); legs.push(l);
-    const a = new THREE.Group(); a.position.set(s * 2.7, 18.4, 0); a.add(mesh(new THREE.CapsuleGeometry(.72, 5.6, 4, 12), T, 0, -3, 0)); a.add(mesh(new THREE.SphereGeometry(.75, 12, 10), K, 0, -6.6, 0)); g.add(a); arms.push(a);
-  }
-  const tb = mesh(new RoundedBoxGeometry(5, 8.6, 2.9, 4, 1.2), T, 0, 14.8, 0); g.add(tb); if (robe) g.add(mesh(new THREE.CylinderGeometry(2.5, 3, 4.5, 16, 1, true), std(top, 1), 0, 9.6, 0));
-  g.add(mesh(new THREE.CylinderGeometry(.8, .9, 1.4, 12), K, 0, 19.4, 0)); g.add(mesh(new THREE.SphereGeometry(1.75, 20, 16), K, 0, 21.4, .1)); const hr = mesh(new THREE.SphereGeometry(1.88, 20, 12, 0, 7, 0, 1.5), std(hair, 1), 0, 21.6, -.15); hr.rotation.x = -.35; g.add(hr);
-  if (o.phone) { const ph = mesh(new RoundedBoxGeometry(.9, 1.7, .15, 2, .06), new THREE.MeshBasicMaterial({ color: '#dff2ff' }), 0, -7.1, .7); arms[1].add(ph); arms[1].userData.fix = -1.1; }
-  g.userData = { legs, top: 24, anim(t, sp = 0, dt, ph = 0) {
-    const k = Math.min(sp / 6, 1), w = (g.userData.walk = (g.userData.walk || ph) + sp * (dt || 0) * .55);
-    legs.forEach((l, i) => { const a = Math.sin(w + i * Math.PI); l.rotation.x = -a * .52 * k; l.userData.k.rotation.x = Math.max(0, Math.cos(w + i * Math.PI)) * .7 * k; });
-    arms.forEach((a, i) => a.rotation.x = a.userData.fix ?? Math.sin(w + i * Math.PI) * .45 * k);
-  } };
-  return g;
-}
 
 export function hawk() {
   const g = new THREE.Group(), c = coat('#7a4a2a', '#e6d2b0'); g.add(mesh(loft([[-3.2, 0, .9, .08], [-1.8, 0, .5, .3], [0, 0, 1, .9], [1.4, .2, .7, .7], [2.1, .35, .55, .5], [2.5, .3, .1, .1]], c), fur));
@@ -141,15 +121,6 @@ export function hawk() {
   g.userData.anim = t => { L.rotation.z = -Math.sin(t * 7) * .3; R.rotation.z = Math.sin(t * 7) * .3; }; return g;
 }
 
-export function car(o = {}) {
-  const { c = '#f2b91e', taxi = false } = o, g = new THREE.Group(), paint = std(c, .28, .25), dark = std('#14161c', .12, .4), chrome = std('#c9ced6', .25, .9);
-  g.add(mesh(new RoundedBoxGeometry(17, 6, 41, 5, 2.2), paint, 0, 5.4, 0)); const cab = mesh(new RoundedBoxGeometry(14.6, 6.4, 21, 5, 2.4), dark, 0, 10.4, -1.5); g.add(cab); g.add(mesh(new RoundedBoxGeometry(13.6, 1.4, 16, 4, .65), paint, 0, 13.3, -1.5));
-  for (const z of [20.2, -20.2]) g.add(mesh(new RoundedBoxGeometry(16.4, 1.5, 1.6, 3, .6), chrome, 0, 3.5, z)); g.add(mesh(new THREE.BoxGeometry(14, .5, 36), std('#1a1a1d'), 0, 2.4, 0));
-  const wheels = []; for (const [x, z] of [[-7.2, 13], [7.2, 13], [-7.2, -13], [7.2, -13]]) { const w = new THREE.Group(); w.position.set(x, 3, z); w.add(mesh(new THREE.CylinderGeometry(3, 3, 2.4, 26).rotateZ(1.57), std('#17171a', .9))); w.add(mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.5, 12).rotateZ(1.57), chrome)); for (let i = 0; i < 5; i++) { const b = mesh(new THREE.BoxGeometry(2.56, .4, 1.5), std('#33353b')); b.rotation.x = i * 1.257; w.add(b); } g.add(w); wheels.push(w); }
-  for (const s of [-1, 1]) { g.add(mesh(new THREE.SphereGeometry(1.1, 14, 10), new THREE.MeshBasicMaterial({ color: '#fff6dc' }), s * 5.8, 5.6, 19.9)); g.add(mesh(new RoundedBoxGeometry(2.6, 1.2, .8, 2, .3), new THREE.MeshBasicMaterial({ color: '#ff2a1c' }), s * 5.8, 6, -20.2)); if (o.on) { const h = halo('#ffedc0', 13, .7); h.position.set(s * 5.8, 5.6, 21); g.add(h); const r = halo('#ff2a1c', 7, .6); r.position.set(s * 5.8, 6, -21); g.add(r); } }
-  if (taxi) { const s = new THREE.Mesh(new RoundedBoxGeometry(5, 1.6, 1.6, 3, .4), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); s.position.set(0, 14.7, -1.5); g.add(s); for (const sd of [-1, 1]) { const ck = new THREE.Mesh(new THREE.PlaneGeometry(30, 1.3), new THREE.MeshStandardMaterial({ map: canvasTex(512, 24, (x) => { for (let i = 0; i < 43; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#f2b91e'; x.fillRect(i * 12, j * 12, 12, 12); } }) })); ck.position.set(sd * 8.53, 6.6, 0); ck.rotation.y = sd * 1.5708; g.add(ck); } }
-  g.userData = { wheels, roll(d) { wheels.forEach(w => w.rotation.x += d / 3); } }; return g;
-}
 
 export function roomba() {
   const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(2.2, 2.2, .85, 40), std('#26282d', .3, .3), 0, .55, 0)); g.add(mesh(new THREE.CylinderGeometry(1.75, 1.85, .1, 40), std('#4a4e57', .25, .5), 0, 1, 0)); g.add(mesh(new THREE.CylinderGeometry(.45, .45, .16, 24), std('#c9ced6', .2, .8), 0, 1.02, 0));

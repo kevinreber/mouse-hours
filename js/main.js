@@ -2,6 +2,8 @@
 import { THREE, World, Builder, clamp, lerp, damp, angDiff, halo, glowTex } from './core.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAPS } from './maps.js';
+import { need, loadSurfaces, fetchRest } from './assets.js';
+import { carEnv } from './car.js';
 import { Picture, motes, wear } from './look.js';
 import { rodent } from './critters.js';
 import { ITEMS, itemMesh } from './items.js';
@@ -18,7 +20,10 @@ let S = fresh(), mode = 'title', saved = store.get(KEY); // mode: title | play |
 const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.18;
 const cam = new THREE.PerspectiveCamera(78, 1, .06, 700); let scene, envTex;
-{ const p = new THREE.PMREMGenerator(R); envTex = p.fromScene(new RoomEnvironment(), .04).texture; }
+{ const p = new THREE.PMREMGenerator(R); envTex = p.fromScene(new RoomEnvironment(), .04).texture;
+  const s = new THREE.Scene(), m = (c, k, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); o.position.set(x, y, z); s.add(o); }; // a street at night, for car paint to reflect
+  m('#1c2440', .8, 90, 60, 90, 0, 29, 0); m('#0c0c10', 1, 88, .5, 88, 0, 0, 0); for (const z of [-30, 30]) { m('#3a2c28', .7, 88, 26, 2, 0, 13, z); for (let i = 0; i < 9; i++) m(i % 3 ? '#ffbe6a' : '#a8c8ff', i % 2 ? 5 : 1.6, 4, 6, .5, -36 + i * 9, 6 + i * 5 % 14, z - Math.sign(z) * 1.4); } for (const x of [-26, 6, 34]) m('#ffcf8a', 26, 3, 1, 3, x, 24, 8);
+  carEnv.tex = p.fromScene(s, .01).texture; }
 const pic = new Picture(R); let air = null, eyes = 1;
 let px = 1; const setPx = v => { px = v; R.setPixelRatio(v); resize(); };
 function resize() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
@@ -84,8 +89,8 @@ function trapMesh() { const g = new THREE.Group(), w = new THREE.MeshStandardMat
 let loading = false;
 function go(name, from, quiet) {
   if (loading) return; loading = true; $('fade').style.opacity = 1; sfx('door'); const back = mode === 'play' || mode === 'talk' ? 'play' : mode; if (mode === 'play') mode = 'load';
-  setTimeout(() => {
-    S.map = name; build(name, from); if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); mode = back === 'load' ? 'play' : back; hud(); save(); R.setRenderTarget(pic.level ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); last = performance.now();
+  setTimeout(async () => {
+    await need(name); S.map = name; build(name, from); if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); mode = back === 'load' ? 'play' : back; hud(); save(); R.setRenderTarget(pic.level ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); last = performance.now();
     $('fade').style.opacity = 0; loading = false; const pl = $('place'); pl.children[0].textContent = L.title; pl.children[1].textContent = L.sub; pl.classList.add('on'); setTimeout(() => pl.classList.remove('on'), 2600);
   }, 460);
 }
@@ -303,7 +308,7 @@ function lightEyes(dt) {
   cam.updateMatrixWorld(); air.userData.tick(t, e, sun, R.domElement.height);
 }
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(raw, .05); last = now; if (loading && !scene || !L) return; if (L.t0 === undefined) L.t0 = t;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = clamp(raw, .001, .05); last = now; if (loading && !scene || !L) return; if (L.t0 === undefined) L.t0 = t;
   if (mode !== 'menu' && mode !== 'end') step(dt); if (mode === 'load') return; updateCamera(dt);
   lightEyes(dt);
   if (snow) { const a = snow.geometry.attributes.position, A = a.array; for (let i = 0; i < A.length; i += 3) { A[i] += Math.sin(t + i) * dt * .8 + dt * 1.2; A[i + 1] -= dt * (3 + i % 5 * .4); if (A[i + 1] < 0) A[i + 1] += 40; A[i] = ((A[i] - P.x) % 80 + 120) % 80 - 40 + P.x; A[i + 2] = ((A[i + 2] - P.z) % 80 + 120) % 80 - 40 + P.z; } a.needsUpdate = true; }
@@ -322,7 +327,8 @@ $('play').onclick = () => begin(null); $('cont').onclick = () => begin(saved);
 async function boot() {
   try { await Promise.race([Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('16px Figtree')]), new Promise(r => setTimeout(r, 2500))]); } catch { }
   $('sens').value = pref.sens; $('qual').value = pref.qual; mute(pref.mute); setView(pref.view); $(pref.view === 1 ? 'v1' : 'v3').checked = true; if (isTouch) document.body.classList.add('t'); applyQual();
-  build('apartment'); P.x = -40.5; P.z = -33.2; P.y = 11.05; hud(); $('fade').style.opacity = 0; window.__ready = true; $('play').disabled = false; $('play').textContent = saved ? 'New game' : 'Start as Pip'; $('cont').hidden = !saved; requestAnimationFrame(frame);
+  await Promise.all([loadSurfaces(), need('apartment')]);
+  build('apartment'); P.x = -40.5; P.z = -33.2; P.y = 11.05; hud(); $('fade').style.opacity = 0; window.__ready = true; $('play').disabled = false; $('play').textContent = saved ? 'New game' : 'Start as Pip'; $('cont').hidden = !saved; requestAnimationFrame(frame); fetchRest();
 }
 window.claude?.hot?.snapshot?.(() => ({ save: mode === 'title' ? saved : S }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => { if (d?.save) saved = d.save; boot(); }); else boot();
