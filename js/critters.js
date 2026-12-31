@@ -1,11 +1,12 @@
 // Every character is built here from lofted shapes: mice, rats, squirrels, pigeons, cat, people, hawk, cars.
 // Models face +z. Each returned group has userData.anim(t, speed, dt).
 import { THREE, RoundedBoxGeometry, rng, halo, canvasTex } from './core.js';
+import { wear } from './look.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = c => new THREE.Color(c);
-const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-const std = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-const mesh = (g, m, x = 0, y = 0, z = 0) => { const a = new THREE.Mesh(g, m); a.position.set(x, y, z); a.castShadow = true; return a; };
+const fur = wear(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { local: true, amt: .8, bump: .012, freq: 3.2 });
+const std = (c, r = .8, m = 0) => { const a = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); return r < .5 ? a : wear(a, { local: true, amt: .6, bump: .012, freq: 1.6 }); };
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const a = new THREE.Mesh(g, m); a.position.set(x, y, z); a.castShadow = a.receiveShadow = true; return a; };
 const eyeM = std('#0a0709', .08), eyeW = new THREE.MeshBasicMaterial({ color: '#fff' });
 
 // rings: [z, y, rx, ry]; colour(normalY, z, rand) -> THREE.Color

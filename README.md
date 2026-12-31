@@ -26,9 +26,14 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/critters.js` | Animals, people and vehicles |
 | `js/items.js` | Food, shinies and quest objects |
 | `js/core.js` | Textures, map builder and physics |
+| `js/look.js` | The picture: worn surfaces, light shafts, contact shadows, dust, grain and grading |
 | `js/audio.js` | Synthesised sound and music |
 
 One unit is about 8 cm.
+
+## The look
+
+The light in each place is set at the bottom of its function in `js/maps.js`: `sun` is the one hard light, `hemi`, `env` and `lamps` fill the shade, and `look` holds exposure (`ex`), how far Pip's eyes adjust in the dark (`dark`), dust in the light (`dust`) and colour strength (`sat`). Settings > Graphics > Low turns off everything in `js/look.js` except the lighting.
 
 ## Making changes
 
