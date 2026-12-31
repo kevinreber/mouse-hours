@@ -23,7 +23,9 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/main.js` | Game loop, player movement, dangers, HUD, saving |
 | `js/maps.js` | The seven places |
 | `js/story.js` | Quests, trades and dialogue |
-| `js/critters.js` | Animals |
+| `js/critters.js` | Animals: their shape, bones and movement |
+| `js/fur.js` | Skin, fur and feathers |
+| `js/props.js` | Street, park, subway and burrow objects |
 | `js/car.js` | Cars and taxis |
 | `js/assets.js` | Loads the files in `assets/`, places furniture, and walks the people |
 | `assets/` | Furniture, people and photo surfaces, all public domain (see `assets/CREDITS.md`) |

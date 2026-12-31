@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 /* ---------- worn surfaces ---------- */
-const det = { value: 1 }; // 0 turns surface detail off (Low graphics)
+export const det = { value: 1 }; // 0 turns surface detail off (Low graphics)
 const NOISE = `
 varying vec3 vWear; uniform float uDet;
 float wh(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
