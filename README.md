@@ -2,6 +2,8 @@
 
 A 3D browser adventure played through the eyes of Pip, a mouse in New York. Raid Apartment 4B, dodge taxis and a bodega cat, and make deals with rats, squirrels and pigeons to put a midwinter feast together.
 
+Play it at https://small-hours-game.netlify.app
+
 ## Run it
 
 There is no build step. Serve the folder and open it:
@@ -43,3 +45,7 @@ A new furniture model goes in `assets/models/`, in the `NEED` list in `js/assets
 ## Making changes
 
 Every change goes on its own branch and in its own pull request into `main`.
+
+## The live site
+
+The site is on Netlify, set up in `netlify.toml`. Once the repository is linked there, every merge into `main` goes live by itself.

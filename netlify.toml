@@ -1,0 +1,4 @@
+# The live site, https://small-hours-game.netlify.app, serves this folder as it is.
+[build]
+  command = ""
+  publish = "."
