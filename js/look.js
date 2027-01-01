@@ -53,7 +53,7 @@ const DEC = `uniform float ex; vec3 open(vec3 c){ c = max(vec3(c.x + c.y - c.z, 
 export const TIERS = {
   low: { scale: 1, taa: 0, pool: 0, detail: 0, steps: 0, ao: 0, dust: 0, shadow: 2048, fur: .5 },
   medium: { scale: .67, taa: 1, pool: 12, detail: 2, steps: 5, ao: 5, dust: 4, shadow: 2048, fur: .75 },
-  high: { scale: .77, taa: 1, pool: 18, detail: 3, steps: 8, ao: 7, dust: 6, shadow: 3072, fur: 1 },
+  high: { scale: .77, taa: 1, pool: 18, detail: 3, steps: 8, ao: 7, dust: 6, shadow: 2560, fur: 1 },
   ultra: { scale: 1, taa: 1, pool: 24, detail: 3, steps: 12, ao: 10, dust: 8, shadow: 3072, fur: 1 },
 };
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };

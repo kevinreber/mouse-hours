@@ -33,7 +33,7 @@ export async function start(shots = false) {
       const S = T.slice().sort((x, y) => y - x), mean = A => A.reduce((x, y) => x + y, 0) / A.length, pc = p => S[Math.floor(S.length * p)], low = mean(S.slice(0, Math.max(1, Math.round(S.length * .01))));
       console.info(`bench ${name} ${k + 1} ${mean(T).toFixed(1)} ms`); m.views.push({ fps: 1000 / mean(T), low1: 1000 / low, ms: mean(T), p50: pc(.5), p99: pc(.01), worst: S[0], cpu: mean(C), draws: h.n.draws / frames, tris: h.n.tris / frames, uploadKB: h.n.upload / frames / 1024, passes: h.n.passes / frames, programs: h.n.programs });
     }
-    m.mem = { ...h.mem }; m.heap = w.performance.memory?.usedJSHeapSize;
+    m.mem = { ...h.mem }; w.gc?.(); await wait(50); m.heap = w.performance.memory?.usedJSHeapSize;
   }
   R.totalBytes = res(); R.extra = g.stats?.(); return R;
 }

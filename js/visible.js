@@ -19,7 +19,7 @@ export class Visible {
     this.R = R; this.rt = new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.cam = new THREE.PerspectiveCamera(); this.n = 0; this.pass = 0; this.busy = false; this.on = true; this.list = []; this.all = []; this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.v = new THREE.Vector3(); this.hidden = 0; this.epoch = 0;
     this.back = new THREE.Object3D(); this.back.isLOD = true; this.back.autoUpdate = true; this.back.update = () => this.restore(); // three.js calls update() once it has listed what to draw, just before it draws shadows
   }
-  reset(scene) { this.scene = scene; this.epoch++; this.list = []; this.all = []; this.pass = 0; this.known = new WeakSet(); this.grab(); }
+  reset(scene) { for (const o of this.all) { const s = LODS.get(o.userData.lod); if (s) { for (const g of s) if (g && g !== o.userData.lod) g.dispose(); LODS.delete(o.userData.lod); } } this.scene = scene; this.epoch++; this.list = []; this.all = []; this.pass = 0; this.known = new WeakSet(); this.grab(); }
   // find new objects; transparent things and fur layers are left out of the buffer
   grab() {
     this.scene.traverse(o => {

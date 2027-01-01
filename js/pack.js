@@ -15,6 +15,7 @@ void main(){ ivec2 q = ivec2(gl_FragCoord.xy - off) * 4; vec4 c[16], m = vec4(0.
   o = uvec4(0u); put(o, 0, 7, 64u); for (int i = 0; i < 4; i++) { put(o, 7 + i * 14, 7, a[i]); put(o, 14 + i * 14, 7, b[i]); } put(o, 63, 1, p0); put(o, 64, 1, p1); put(o, 65, 3, ix[0]); for (int i = 1; i < 16; i++) put(o, 64 + i * 4, 4, ix[i]); }`;
 let R, rt, quad, scene, cam, mat; export const usePacker = r => { R = r; };
 const like = (t, tex) => { t.colorSpace = tex.colorSpace; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.flipY = false; t.anisotropy = 8; t.channel = tex.channel; t.name = tex.name; t.needsUpdate = true; return t; };
+const forget = t => { for (const m of t.mipmaps) m.data = null; }; // once the card has its own copy
 // All sizes of the picture are encoded into one sheet, which is read back without making the game wait.
 async function pack(tex) {
   const im = tex.image, w = im?.width, h = im?.height; if (!w || tex.isCompressedTexture || tex.flipY || w % 4 || h % 4) return tex;
@@ -28,7 +29,7 @@ async function pack(tex) {
   }
   R.setRenderTarget(old); R.autoClear = auto; const d = new Uint32Array(W * SH * 4); await R.readRenderTargetPixelsAsync(rt, 0, 0, W, SH, d);
   const mips = part.map(([x, y, bw, bh, a, b]) => { const o = new Uint32Array(bw * bh * 4); for (let r = 0; r < bh; r++) o.set(d.subarray(((y + r) * W + x) * 4, ((y + r) * W + x + bw) * 4), r * bw * 4); return { data: new Uint8Array(o.buffer), width: a, height: b }; });
-  const t = like(new THREE.CompressedTexture(mips, w, h, THREE.RGBA_BPTC_Format, THREE.UnsignedByteType), tex); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.onUpdate = () => { for (const m of t.mipmaps) m.data = null; }; return t; // the card has its own copy now
+  const t = like(new THREE.CompressedTexture(mips, w, h, THREE.RGBA_BPTC_Format, THREE.UnsignedByteType), tex); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.onUpdate = forget; return t;
 }
 const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap'];
 const each = (root, f) => root?.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) for (const k of SLOTS) if (m[k]) f(m, k); });
@@ -38,6 +39,6 @@ const queue = []; let busy = false, shown = null; export const packing = () => b
 export const nowShowing = s => { shown = s; };
 export async function packLater(root) {
   queue.push(root); if (busy) return; busy = true;
-  while (queue.length) { const r = queue.shift(); for (const t of texturesOf(r)) { await new Promise(f => setTimeout(f, 40)); let n; try { n = await pack(t); } catch (e) { console.warn('Could not pack a texture', e); continue; } if (n === t) continue; const swap = (m, k) => { if (m[k] === t) m[k] = n; }; each(r, swap); each(shown, swap); for (const q of queue) each(q, swap); R.initTexture(n); t.dispose(); } }
+  while (queue.length) { const r = queue.shift(); for (const t of texturesOf(r)) { await new Promise(f => setTimeout(f, 40)); if (r.userData.gone) break; let n; try { n = await pack(t); } catch (e) { console.warn('Could not pack a texture', e); continue; } if (n === t) continue; if (r.userData.gone) { t.dispose(); break; } const swap = (m, k) => { if (m[k] === t) m[k] = n; }; each(r, swap); each(shown, swap); for (const q of queue) each(q, swap); R.initTexture(n); t.dispose(); } }
   busy = false;
 }

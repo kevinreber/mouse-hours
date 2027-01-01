@@ -31,11 +31,14 @@ function load(name) {
   }).catch(e => { console.warn('Could not load', name, e); delete wait[name]; });
 }
 export const need = map => Promise.all((NEED[map] || []).map(load));
-export const fetchRest = async () => { for (const m in NEED) await need(m); };
-// Shrink the textures this place uses, and let go of any uncompressed ones only other places use; those upload again when needed.
+// Download the other places' models ahead of time, without opening them.
+export const fetchRest = async () => { for (const m in NEED) for (const n of NEED[m]) if (!wait[n]) await fetch(`assets/${n}.glb`).then(r => r.arrayBuffer()).catch(() => { }); };
+// Shrink the textures of the models this place uses, and let go of every other model. They open again, from the browser's own store, when needed.
 export function onlyFor(map) {
-  const keep = new Set(), other = new Set(); for (const n in got) { const mine = (NEED[map] || []).includes(n) || n === 'people/pest'; for (const t of texturesOf(got[n].s)) (mine ? keep : other).add(t); if (mine && !got[n].packed) { got[n].packed = true; packLater(got[n].s); } }
-  for (const t of other) if (!keep.has(t) && !t.isCompressedTexture) t.dispose();
+  for (const n in got) {
+    if ((NEED[map] || []).includes(n) || map === 'apartment' && NEED.friday.includes(n)) { if (!got[n].packed) { got[n].packed = true; packLater(got[n].s); } continue; }
+    const s = got[n].s; s.userData.gone = true; delete got[n]; delete wait[n]; for (const t of texturesOf(s)) t.dispose(); s.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const m of [o.material].flat()) m.dispose(); } });
+  }
 }
 
 // A piece of furniture standing on (x, y, z), facing ry. fit: [w, h, d] in game units, or leave out for true size.

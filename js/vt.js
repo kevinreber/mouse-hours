@@ -80,7 +80,8 @@ export class Surfaces {
   // one request per visible tile, from the visibility buffer: layer, size level, column, row, how many pixels asked
   ask(req) { this.want = req; }
   update(budget = 6) {
-    if (!this.pool) return; this.tick++; const todo = [];
+    if (!this.pool) return; this.tick++; if (this.tick % 60 === 0) for (const n in this.fine) { const f = this.fine[n]; if (f.t && f.up && f.used < this.tick - 180) { f.t.dispose(); f.up = false; } } // grids that made all their tiles leave the card; they go back when asked for
+    const todo = [];
     for (const [key, count] of this.want) {
       let L = key & 15, m = key >> 4 & 3, x = key >> 6 & 31, y = key >> 11 & 31; const n = LAYERS[L]; if (m >= MIPS || !this.base[n]) continue;
       if (m < 2) { this.wantFine(n); if (!this.fine[n]?.t) { x >>= 2 - m; y >>= 2 - m; m = 2; } }
@@ -90,7 +91,7 @@ export class Surfaces {
     for (const [k, L, m, x, y] of todo) {
       if (made >= budget) break; if (done.has(k)) continue; done.add(k); let s = this.free.pop();
       if (!s) { let old = null, ok = 0; for (const [q, p] of this.pages) if (p.seen < this.tick - 20 && (!old || p.seen < old.seen)) { old = p; ok = q; } if (!old) break; this.pages.delete(ok); this.dirty = true; s = old.s; }
-      const src = m === 2 ? this.base[LAYERS[L]] : this.fine[LAYERS[L]]; this.use(src); u.at.value.set(x, y, m === 2 ? 1 : 1 << m); u.lod.value = m === 2 ? 0 : m; u.span.value = PAGE; u.edge.value = EDGE; u.off.value.set(s[0] * SLOT, s[1] * SLOT); u.big.value = 0;
+      const src = m === 2 ? this.base[LAYERS[L]] : this.fine[LAYERS[L]]; this.use(src); src.used = this.tick; src.up = true; u.at.value.set(x, y, m === 2 ? 1 : 1 << m); u.lod.value = m === 2 ? 0 : m; u.span.value = PAGE; u.edge.value = EDGE; u.off.value.set(s[0] * SLOT, s[1] * SLOT); u.big.value = 0;
       this.pool.viewport.set(s[0] * SLOT, s[1] * SLOT, SLOT, SLOT); this.pool.scissor.copy(this.pool.viewport); this.pool.scissorTest = true; this.draw(this.pool); this.pages.set(k, { s, seen: this.tick, L, m, x, y }); made++; this.made++; this.dirty = true;
     }
     if (this.dirty) this.write();
