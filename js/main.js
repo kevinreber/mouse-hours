@@ -29,7 +29,7 @@ const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: pref.qual === 
   powerPreference: 'high-performance' });
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.18;
 const cam = new THREE.PerspectiveCamera(78, 1, .06, 700); let scene, envTex, sun = null;
-{ const p = new THREE.PMREMGenerator(R); envTex = p.fromScene(new RoomEnvironment(), .04).texture;
+{ const p = new THREE.PMREMGenerator(R); envTex = p.fromScene(new RoomEnvironment(), .04, .1, 100, { size: 128 }).texture; // the same size as a room's own reflections, or every shader is built twice
   const s = new THREE.Scene(), m = (c, k, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); o.position.set(x, y, z); s.add(o); }; // a street at night, for car paint to reflect
   m('#1c2440', .8, 90, 60, 90, 0, 29, 0); m('#0c0c10', 1, 88, .5, 88, 0, 0, 0); for (const z of [-30, 30]) { m('#3a2c28', .7, 88, 26, 2, 0, 13, z); for (let i = 0; i < 9; i++) m(i % 3 ? '#ffbe6a' : '#a8c8ff', i % 2 ? 5 : 1.6, 4, 6, .5, -36 + i * 9, 6 + i * 5 % 14, z - Math.sign(z) * 1.4); } for (const x of [-26, 6, 34]) m('#ffcf8a', 26, 3, 1, 3, x, 24, 8);
   carEnv.tex = p.fromScene(s, .01).texture; }
@@ -93,13 +93,20 @@ function build(name, from) {
   for (const c of L.cars || []) { c.mesh.rotation.y = c.dir * Math.PI / 2; scene.add(c.mesh); } for (const w of L.walkers || []) { w.mesh.rotation.y = w.dir * Math.PI / 2; scene.add(w.mesh); w.ph = Math.random() * 6; }
   if (L.train) L.train.t = 6;
   if (L.snow) { const n = 1100, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = Math.random() * 80; p[i * 3 + 1] = Math.random() * 40; p[i * 3 + 2] = Math.random() * 80; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); snow = new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff', size: .22, map: glowTex, transparent: true, depthWrite: false, opacity: .85 })); snow.frustumCulled = false; scene.add(snow); }
-  G.refresh(); depthFirst(scene); scene.updateMatrixWorld(true); seen_.reset(scene); still.reset(scene, sun); pic.fresh = true; warm(); reflect();
+  G.refresh(); depthFirst(scene); scene.updateMatrixWorld(true); seen_.reset(scene); still.reset(scene, sun); pic.fresh = true; warm(); rehearse(); reflect();
 }
 // Build every shader at once, before the first frame needs them one by one.
 const warm = () => { R.setRenderTarget(pic.tier.taa ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); };
+// Draws everything in the place once, also what is behind Pip or hidden, into a single pixel. Cards finish building a shader
+// when it is first used, and this way that happens while the place opens and not when Pip turns round.
+function rehearse() {
+  if (!pic.tier.taa) return; const all = [], t = pic.main, both = [me, fp].filter(o => !o.visible); for (const o of both) o.visible = true; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { all.push(o); o.frustumCulled = false; } }); if (!pic.w) pic.resize();
+  t.scissorTest = true; t.scissor.set(0, 0, 1, 1); R.setRenderTarget(t); R.render(scene, cam); R.setRenderTarget(null); t.scissorTest = false; t.scissor.set(0, 0, t.width, t.height);
+  seen_.draw(cam, true); still.update('rehearse'); for (const o of all) o.frustumCulled = true; for (const o of both) o.visible = false;
+}
 // What this place looks like from where Pip comes in, so shiny things reflect the room they are in and not a stand-in.
 // One of its six sides is drawn after each of the first frames, so opening a place doesn't wait for it.
-let probe = null, side = 9; const pmrem = new THREE.PMREMGenerator(R), cube = new THREE.CubeCamera(.3, 400, new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }));
+let probe = null, side = 9; const pmrem = new THREE.PMREMGenerator(R), cube = new THREE.CubeCamera(.3, 400, new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' })); pmrem.compileCubemapShader();
 function reflect() { side = pic.tier.detail ? -2 : 9; cube.position.set(...(L.probe || [P.x * .5, 7, P.z * .5])); cube.coordinateSystem = R.coordinateSystem; cube.updateCoordinateSystem(); cube.updateMatrixWorld(true); }
 function reflectStep() {
   if (side > 6) return; const i = side++; if (i < 0) return;

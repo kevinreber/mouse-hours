@@ -29,13 +29,13 @@ export class Visible {
     });
   }
   // the small picture, a little wider than the view so turning the head finds its objects ready
-  draw(cam, scale) {
-    if (!this.on || this.busy || this.n++ % EVERY) return; const R = this.R, s = R.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(8, Math.ceil(s.x / DIV)), h = Math.max(8, Math.ceil(s.y / DIV)), c = this.cam; if (this.rt.width !== w || this.rt.height !== h) { this.rt.setSize(w, h); this.buf = new Uint8Array(w * h * 4); }
-    if (this.n % 30 === 1) this.grab(); this.mat ||= idMaterial(); c.copy(cam, false); c.fov = Math.min(120, cam.fov * 1.12); c.updateProjectionMatrix(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false;
+  draw(cam, rehearse) {
+    if (!this.on || !rehearse && (this.busy || this.n++ % EVERY)) return; const R = this.R, s = R.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(8, Math.ceil(s.x / DIV)), h = Math.max(8, Math.ceil(s.y / DIV)), c = this.cam; if (this.rt.width !== w || this.rt.height !== h) { this.rt.setSize(w, h); this.buf = new Uint8Array(w * h * 4); }
+    if (this.n % 30 === 1 && !rehearse) this.grab(); this.mat ||= idMaterial(); c.copy(cam, false); c.fov = Math.min(120, cam.fov * 1.12); c.updateProjectionMatrix(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false;
     const S = this.scene, bg = S.background, fog = S.fog, off = []; for (const o of S.children) if (o.userData.skip && o.visible) { o.visible = false; off.push(o); } this.scene.traverseVisible(o => { if ((o.userData.skip || o.isSprite || o.isPoints || o.isLine) && o.visible) off.push(o); }); for (const o of off) o.visible = false;
     const keep = [R.getRenderTarget(), R.shadowMap.autoUpdate, R.autoClear], us = this.mat.uniforms.uScale, old = us.value, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(); us.value = DIV * .9; S.background = null; S.fog = null; S.overrideMaterial = this.mat; R.shadowMap.autoUpdate = false; R.autoClear = true; R.setClearColor(0, 0);
     R.setRenderTarget(this.rt); R.render(S, c); R.setRenderTarget(keep[0]); R.shadowMap.autoUpdate = keep[1]; R.autoClear = keep[2]; R.setClearColor(cc, ca); S.overrideMaterial = null; S.background = bg; S.fog = fog; us.value = old; for (const o of off) o.visible = true;
-    const view = this.m4.clone().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), ep = this.epoch; this.busy = true;
+    if (rehearse) return; const view = this.m4.clone().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), ep = this.epoch; this.busy = true;
     R.readRenderTargetPixelsAsync(this.rt, 0, 0, w, h, this.buf).then(() => { this.busy = false; if (ep === this.epoch) this.read(view); }).catch(() => { this.busy = false; });
   }
   read(view) {
