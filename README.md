@@ -31,6 +31,7 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/core.js` | Textures, map builder and physics |
 | `js/look.js` | The picture: worn surfaces, light shafts, contact shadows, dust, grain and grading |
 | `js/audio.js` | Synthesised sound and music |
+| `js/dread.js` | The heartbeat when Pip is noticed or chased, and the giant's footsteps through walls and floors |
 
 One unit is about 8 cm.
 
