@@ -45,10 +45,10 @@ export class Surfaces {
     this.qs = new THREE.Scene(); this.qc = new THREE.Camera(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs.add(this.quad);
     this.m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tL: U(null), W: U(new Float32Array(522 * 4)), BIAS2: U(new Float32Array(32)), at: U(new THREE.Vector3()), off: U(new THREE.Vector2()), span: U(0), n: U(0), lod: U(0), edge: U(0), grid: U(4), big: U(0) }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: this.few ? NET_TEX : NET }); if (this.few) { const t = this.tW = new THREE.DataTexture(new Float32Array(522 * 4), 522, 1, THREE.RGBAFormat, THREE.FloatType); this.m.uniforms.tW = U(t); delete this.m.uniforms.W; }
     this.table = new THREE.DataTexture(this.T = new Uint8Array(64 * 32 * NL * 4), 64, 32 * NL); this.table.needsUpdate = true;
-    const arr = (s, f, fmt, aniso) => { const a = new THREE.WebGLArrayRenderTarget(s, s, NL, { depthBuffer: false, internalFormat: f, format: fmt, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); a.texture.wrapS = a.texture.wrapT = THREE.RepeatWrapping; a.texture.anisotropy = aniso; return a; };
+    const arr = (s, fmt, aniso, count, ...f) => { const a = new THREE.WebGLArrayRenderTarget(s, s, NL, { count, depthBuffer: false, format: fmt, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); a.textures.forEach((t, i) => { t.internalFormat = f[i]; t.isDataArrayTexture = true; t.wrapR = THREE.ClampToEdgeWrapping; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; }); return a; };
     const A = Math.min(8, R.capabilities.getMaxAnisotropy());
-    this.tailA = arr(TAIL, 'SRGB8_ALPHA8', THREE.RGBAFormat, A); this.tailN = arr(TAIL, null, THREE.RGBAFormat, A); this.tall = arr(TALL, 'R8', THREE.RedFormat, 1);
-    this.uniforms = { tTable: U(this.table), tPoolA: U(null), tPoolN: U(null), tTailA: U(this.tailA.texture), tTailN: U(this.tailN.texture), tTall: U(this.tall.texture), uPool: U(1), uFine: U(0) };
+    this.tail = arr(TAIL, THREE.RGBAFormat, A, 2, 'SRGB8_ALPHA8', null); this.tall = arr(TALL, THREE.RedFormat, 1, 1, 'R8'); this.low = [];
+    this.uniforms = { tTable: U(this.table), tPoolA: U(null), tPoolN: U(null), tTailA: U(this.tail.textures[0]), tTailN: U(this.tail.textures[1]), tTall: U(this.tall.texture), uPool: U(1), uFine: U(0) };
     this.setPool(0);
   }
   // side: tiles along one side of the pool. 0 turns streaming off and leaves the 512 versions.
@@ -67,20 +67,21 @@ export class Surfaces {
     await Promise.all(names.filter(n => LAYERS.includes(n)).map(n => this.wait[n] ||= this.file(n + '.1k').then(s => { this.base[n] = s; }).catch(e => { console.warn('Could not load surface', n, e); delete this.wait[n]; })));
   }
   bake(names) {
-    const todo = names.filter(n => this.base[n] && !this.base[n].baked), u = this.m.uniforms; if (!todo.length) return;
-    todo.forEach((n, i) => {
-      const s = this.base[n], L = LAYERS.indexOf(n), last = i === todo.length - 1; s.baked = true; this.use(s); u.at.value.set(0, 0, 1); u.off.value.set(0, 0); u.span.value = 0; u.edge.value = 0; u.lod.value = 0; u.big.value = 1; this.tall.texture.generateMipmaps = last; this.draw(this.tall, L);
-      u.at.value.z = 2; u.lod.value = 1; u.big.value = 0; this.tailA.texture.generateMipmaps = last; this.draw(this.tailA, L); this.swap(true); this.tailN.texture.generateMipmaps = last; this.draw(this.tailN, L); this.swap(false);
-    });
+    const todo = names.filter(n => this.base[n] && !this.base[n].baked), u = this.m.uniforms;
+    todo.forEach((n, i) => { const s = this.base[n]; s.baked = true; this.low.push(n); this.use(s); u.at.value.set(0, 0, 2); u.off.value.set(0, 0); u.span.value = u.edge.value = u.big.value = 0; u.lod.value = 1; for (const t of this.tail.textures) t.generateMipmaps = i === todo.length - 1; this.draw(this.tail, LAYERS.indexOf(n)); });
   }
-  swap(second) { const m = this.m; if (!this.m2) { this.m2 = m.clone(); this.m2.uniforms = m.uniforms; this.m2.fragmentShader = m.fragmentShader.replace('layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;', 'layout(location = 0) out vec4 o1; vec4 o0;'); this.m1 = m; } this.m = second ? this.m2 : this.m1; }
+  // relief, one surface a frame, so opening a place doesn't wait for it
+  relief() {
+    const n = this.low.shift(), u = this.m.uniforms; if (!n) return; this.use(this.base[n]); u.at.value.set(0, 0, 1); u.off.value.set(0, 0); u.span.value = u.edge.value = u.lod.value = 0; u.big.value = 1;
+    this.m1 ||= Object.assign(this.m.clone(), { uniforms: u, fragmentShader: this.m.fragmentShader.replace('layout(location = 1) out vec4 o1;', 'vec4 o1;') }); const m = this.m; this.m = this.m1; this.tall.texture.generateMipmaps = !this.low.length; this.draw(this.tall, LAYERS.indexOf(n)); this.m = m;
+  }
   // Which surfaces this place uses: their full-size grids load in the background and the others' are let go.
   enter(names) { this.active = new Set(names); for (const n in this.fine) if (!this.active.has(n) && this.fine[n].t) { this.fine[n].t.dispose(); this.fine[n].W = null; delete this.fine[n]; } }
   wantFine(n) { if (!this.fineOn || this.fine[n] || !this.active.has(n)) return; const f = this.fine[n] = {}; this.file(n + '.4k').then(s => { if (this.fine[n] === f) Object.assign(f, s); else s.t.dispose(); }).catch(() => { }); }
   // one request per visible tile, from the visibility buffer: layer, size level, column, row, how many pixels asked
   ask(req) { this.want = req; }
   update(budget = 6) {
-    if (!this.pool) return; this.tick++; if (this.tick % 60 === 0) for (const n in this.fine) { const f = this.fine[n]; if (f.t && f.up && f.used < this.tick - 180) { f.t.dispose(); f.up = false; } } // grids that made all their tiles leave the card; they go back when asked for
+    if (!this.pool) return; this.relief(); this.tick++; if (this.tick % 60 === 0) for (const n in this.fine) { const f = this.fine[n]; if (f.t && f.up && f.used < this.tick - 180) { f.t.dispose(); f.up = false; } } // grids that made all their tiles leave the card; they go back when asked for
     const todo = [];
     for (const [key, count] of this.want) {
       let L = key & 15, m = key >> 4 & 3, x = key >> 6 & 31, y = key >> 11 & 31; const n = LAYERS[L]; if (m >= MIPS || !this.base[n]) continue;

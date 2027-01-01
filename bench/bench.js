@@ -38,4 +38,5 @@ export async function start(shots = false) {
   R.totalBytes = res(); R.extra = g.stats?.(); return R;
 }
 window.__bench = start;
+if (Q.get('auto')) start(Q.get('shots') || false).then(r => { const t = JSON.stringify(r, null, 1); $('log').textContent = t; return Q.get('post') && fetch(Q.get('post'), { method: 'POST', body: t }); });
 $('go') && ($('go').onclick = async () => { $('go').disabled = true; const r = await start(false); $('log').textContent = JSON.stringify(r, null, 1); });
