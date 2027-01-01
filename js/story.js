@@ -7,6 +7,7 @@ export const TRIBES = {
   pigeons: { n: 'The Ledge', c: '#8fd0dc', d: 'Pigeons. They see everything and repeat it for bread.' },
 };
 export const rank = v => v <= -2 ? 'Enemies' : v < 0 ? 'Wary' : v < 2 ? 'Neutral' : v < 4 ? 'Friends' : 'Family';
+import { canStart, goal, NEED } from './friday.js';
 const has = (S, k) => (S.inv[k] || 0) > 0, count = (S, p) => Object.keys(S.taken).filter(k => k.startsWith(p)).length;
 const LARDER = ['cheddar', 'strawberry', 'heel'];
 
@@ -30,6 +31,7 @@ export const SIDE = [
   { id: 'harm', n: 'Grandpa\'s harmonica', on: S => S.flags.q_harm, done: S => S.flags.harm_done, o: S => has(S, 'harmonica') ? 'Return the harmonica' : 'Look under the sofa in 4B' },
   { id: 'fries', n: 'Fries for the Duchess', on: S => S.flags.q_fries, done: S => S.flags.fries_done, o: S => `Find French fries on Mulberry Street (${S.inv.fry || 0}/3)` },
   { id: 'filbert', n: 'The runaway squirrel', on: S => S.flags.q_filbert, done: S => S.flags.filbert, o: () => 'Find Filbert. He was last seen in the rats\' alley' },
+  { id: 'friday', n: 'Pest control Friday', on: S => S.flags.note_read || S.flags.friday || S.stage >= 3, done: S => S.flags.friday === 2, o: S => S.flags.friday ? goal.o(S) : S.stage < 3 ? 'Tell Bodkin about the note on the fridge, once the larder is full' : 'Talk to Bodkin. He has news about the yellow note in 4B' },
   { id: 'daisy', n: 'Knuckles in love', on: S => S.flags.q_daisy, done: S => S.flags.rosie_love, o: S => has(S, 'daisy') ? 'Take the winter daisy to Rosie in the subway' : 'Pick the winter daisy by the big rock in Tompkins Green' },
 ];
 
@@ -38,6 +40,7 @@ export function talk(id, G) {
   const S = G.S, f = S.flags, N = (t, ...c) => ({ t: [].concat(t), c });
   const D = {
     mama() {
+      if (f.friday === 1) return f.nib_free ? N(['NIB! Oh, my heart. Come here. No, come HERE. Why are you sticky?', 'Pip, you went back in there for the little one. Tonight you sit in the good spool.'], ['It was nothing.', () => { f.friday = 2; G.heart(); G.crumbs(40); G.shiny(2); G.log('Pest control Friday: survived'); G.refresh(); return N(['Listen... he\'s leaving. He told the giant there are no mice in 4B. He charged two hundred and eighty dollars.', f.frank_glued ? 'And he went down the stairs with a glue board on his boot. Nib wants me to say that part twice.' : 'Bodkin has the invoice. He wants to frame it.', 'No more traps in 4B, love. Here: one more heart, and two shinies Nib had hidden in the bow.']); }]) : N(['Nib went after that man\'s "free house", and the hole is no place for a four-week-old tonight.', 'Everything else can wait, Pip. Bring my baby home.']);
       if (S.stage === 0) return N(['There you are, Pip. Come look at this larder.', 'One button. Half a raisin. We are not eating the button.', 'The giant in 4B left food out again: cheddar on the counter, a strawberry on the big table, sourdough by the sofa.', 'Dish towels, tablecloths and curtains are all ladders if you have claws. Stay in the shadows, and if he sees you, get under something.'], ['I\'ll be back before the kettle boils.', () => { G.stage(1); return N('Take the hole marked 4B. And Pip? The metal thing with the cheese on it is NOT a gift. Creep, never run, near a trap.'); }], ['What happens if he catches me?', () => { G.stage(1); return N('A slipper, mostly. You have three hearts. Milk drops mend them. Now go on, the hole marked 4B.'); }]);
       if (S.stage === 1) return N('Cheddar, strawberry, sourdough. All three, love. Press your nose to the air if you lose the scent.');
       if (S.stage === 2) { LARDER.forEach(k => { G.take(k); f['dish_' + k] = 1; }); G.crumbs(15); G.stage(3); return N(['Oh, look at you! The little ones will sleep full tonight.', 'But tonight is only Tuesday\'s problem. Midwinter is coming, and there used to be a Feast.', 'Rats, squirrels, pigeons, mice. One table. Then came the Great Bagel Dispute, and nobody has shared a crumb since.', 'I want that table back. We need four real dishes: chestnuts, a bagel, a churro, and one proper cheese.'], ['Where do I start?', () => N(['With the rats. Nothing moves in this neighbourhood without Don Provolone, and he sits at the back of the alley.', 'Take the hole marked OUTSIDE. Cars are loud, but they are hollow underneath. Mind the wheels.'])]); }
@@ -52,11 +55,19 @@ export function talk(id, G) {
     },
     lore: () => N(['The Heap are rats. Loud, proud, and they never forget a favour. Or a debt.', 'The Acorn Exchange are squirrels. Everything is a loan to a squirrel. Read the bark carefully.', 'The Ledge are pigeons. They\'ll tell you anyone\'s business for bread, including yours.', 'Help one and another may sulk. But when you\'re in real trouble, friends open doors. Or cut the lights.']),
     nib() {
+      if (f.friday === 1 && f.nib_free) return N('I lived in a HOUSE. It had a DOOR. Tell Mama I was brave.');
+      if (f.friday === 1) return Object.keys(f.pest || {}).length < NEED ? N(['Pip! I got a free house! There was cheese in it. Then the door went.', 'I\'m not coming out. There\'s sticky floor and blue candy and a box that SCREAMS.', 'Make them stop and I\'ll come. That\'s the law.'], ['Sit tight.', () => null]) : N(['It went quiet! You did it!', 'The door has a pin. It\'s going to be really, really loud.'], ['Hold on to my neck. (Pull the pin)', () => { G.freeNib(); return null; }], bye('Give me a moment.'));
       if (has(S, 'star')) { G.take('star'); f.star_done = 1; G.shiny(3); G.crumbs(20); return N(['IT GLOWS. IT GLOWS IT GLOWS IT GLOWS.', 'You can have my treasures. All three. I don\'t need them, I have a STAR.']); }
       if (!f.q_star) return N(['Pip Pip Pip! There is a STAR in 4B.', 'A real one. It fell off the ceiling and landed on top of the bookcase. It glows green.', 'I would climb the curtain myself but Mama says I am "four weeks old".'], ['I\'ll get you your star.', () => { f.q_star = 1; G.log('New favour: A star for Nib'); return N('PROMISE? You promised. That\'s the law now.'); }], bye('Maybe when I\'m less busy.'));
       return N(f.star_done ? 'I named it Gary.' : 'Bookcase. Curtain. Top. Star. I drew you a map but then I ate it.');
     },
-    bodkin() { return D.shop('Bodkin\'s Fixes. If it\'s broken I fix it. If it isn\'t, I improve it until it is.'); },
+    bodkin() {
+      const start = () => { f.friday = 1; f.pest = {}; G.log('Pest control Friday has begun'); G.sync(); return N(['The hole marked 4B. Watch the man\'s headlamp.', 'And Pip... has anyone seen Nib since supper?']); };
+      if (f.friday === 1) return D.shop(f.nib_free ? 'You got the pup! Go on, Mama first. Then we talk upgrades.' : 'Dust for glue, corks for bait, teeth for wires. And hop over the screaming.');
+      if (canStart(S)) return N([f.note_read ? 'You read the yellow note too? PEST CONTROL. FRIDAY. Pip, what day do you think it is?' : 'There is a yellow note on the fridge in 4B. It says PEST CONTROL FRIDAY. Pip, it is Friday.', 'His name is Frank. He has a van with a dead mouse painted on it. The mouse is SMILING.'], ['How do we stop him?', () => N([`We don't stop him. We embarrass him. Spoil ${NEED} of his traps and he'll tell the giant there's nothing here.`, 'Glue boards: jump them, or kick dust on them. Bait boxes: cork them, and leave the blue candy alone. The plug-in screamers: hop over the noise and chew the wire.', 'Snappers you know. And if he chases you, remember that he can step in glue as well as anybody.'], ['I\'m going in.', start], bye('Let me get ready first.'))], ['Show me the workbench first.', () => D.shop('Quickly, then.')], bye('Not tonight.'));
+      if (f.friday === 2 && !f.framed) { f.framed = 1; return D.shop('Zero mice found. ZERO. I hung the invoice by the stamps. Now, what are you buying?'); }
+      return D.shop('Bodkin\'s Fixes. If it\'s broken I fix it. If it isn\'t, I improve it until it is.');
+    },
     shop(line) {
       const U = [['shoes', 'Rubber-band shoes: run faster', [25, 55]], ['spring', 'Pen-spring heels: jump higher', [35, 70]], ['thimble', 'Thimble helmet: one more heart', [30, 65]], ['whisk', 'Waxed whiskers: smell twice as far', [20]]];
       const c = U.filter(([k, , p]) => (S.up[k] || 0) < p.length).slice(0, 4).map(([k, n, p]) => { const cost = p[S.up[k] || 0]; return [`${n} (${cost} crumbs)`, () => { if (!G.pay(cost)) return D.shop(`That's ${cost} crumbs and you have ${S.crumbs}. I respect the confidence.`); S.up[k] = (S.up[k] || 0) + 1; if (k === 'thimble') G.heart(); G.applyUp(); return D.shop('There. Don\'t get it wet, don\'t get it hot, don\'t ask what it was.'); }]; });

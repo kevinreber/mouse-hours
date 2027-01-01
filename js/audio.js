@@ -40,6 +40,7 @@ const SFX = {
   car: v => noise(now(), 1.1, .2 * v, 500, .6, 'bandpass', 190),
   train: () => { noise(now(), 5.5, .55, 130, .5, 'lowpass', 300); noise(now() + 2, 3.4, .08, 3400, 6); },
   zap: () => { for (let i = 0; i < 5; i++) noise(now() + i * .04, .04, .4, 3000 + Math.random() * 3000, 2); },
+  beep: v => { tone(3400, now(), .3, .05 * v, 'square', 2900); tone(3460, now(), .3, .04 * v, 'square', 2950); },
   hawk: () => noise(now(), .8, .3, 3400, 14, 'bandpass', 1900),
   meow: () => { tone(520, now(), .5, .16, 'sawtooth', 340); tone(780, now() + .03, .4, .08, 'sine', 520); },
   vac: v => noise(now(), .3, .06 * v, 260, 2),
