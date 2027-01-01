@@ -110,7 +110,7 @@ export function fridayNight(B, G, place) {
   Object.assign(place, {
     title: 'Pest Control Friday', sub: 'Frank from Zap-It is in the building', music: 'heist', npcs: [npc], spots, roomba: null, lamps: .3, hemi: ['#a9b8d8', '#2c2a38', .17], sun: ['#c4d2ff', 3.6, place.sun[2]],
     traps: SNAP.filter(s => !done[s[0]]).map(([id, x, z]) => [x, z, id]),
-    hunters: [{ name: 'Frank', mesh: frank(), path: ROUND, speed: 6.2, chase: 10.4, sight: 38, fov: .7, eye: 19, r: 2, h: 22, reach: 3, dmg: 1, hear: 20, human: 1, hit: 'Whacked with a clipboard!', bark: ['We got a LIVE one!', 'Here, mousey mousey.', 'That\'ll be extra.', 'Eleven years and they still laugh at me.'] }],
+    hunters: [{ name: 'Frank', mesh: frank(), path: ROUND, speed: 6.2, chase: 10.4, sight: 38, fov: .7, eye: 19, r: 2, h: 22, reach: 3, dmg: 1, hear: 20, human: 1, night: .65, hit: 'Whacked with a clipboard!', lostSay: ['It was RIGHT here.', 'They always come back.', 'Clever little guy.'], bark: ['We got a LIVE one!', 'Here, mousey mousey.', 'That\'ll be extra.', 'Eleven years and they still laugh at me.'] }],
   });
   const old = place.update;
   place.target = () => { // where the marker points

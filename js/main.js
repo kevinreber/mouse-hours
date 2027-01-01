@@ -9,7 +9,10 @@ import { rodent } from './critters.js';
 import { ITEMS, itemMesh } from './items.js';
 import { TRIBES, STAGES, SIDE, talk, rank } from './story.js';
 import * as friday from './friday.js';
+import { Shade, seen, covered } from './shade.js';
+import { Giant } from './giant.js';
 import { startAudio, sfx, setMood, tickMusic, setMuted, suspend } from './audio.js';
+import { tickFear, heardStep, tickUpstairs, resetUpstairs } from './dread.js';
 
 const $ = id => document.getElementById(id), KEY = 'small-hours-save-1', PREF = 'small-hours-prefs';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
@@ -45,7 +48,7 @@ const fp = new THREE.Group(); {
 const keys = {}, touch = { x: 0, y: 0, run: false, sneak: false }; let isTouch = matchMedia('(pointer:coarse)').matches;
 
 /* ---------- world state ---------- */
-let W, B, L = null, sun, items = [], npcs = [], hunters = [], traps = [], fx = [], snow = null, t = 0, danger = 0, sniffT = 0, sniffCd = 0, near = null, marks = [], hawk = null, room = null;
+let W, B, L = null, sun, items = [], npcs = [], hunters = [], traps = [], fx = [], snow = null, t = 0, danger = 0, sniffT = 0, sniffCd = 0, near = null, marks = [], hawk = null, room = null, shade = null;
 const G = {
   get S() { return S; }, get P() { return P; }, get mode() { return mode; }, get hunters() { return hunters; }, get traps() { return traps; }, me, idle: [], hurt: (...a) => hurt(...a), sync() { hud(); save(); },
   toast(m, big) { const d = document.createElement('div'); d.textContent = m; if (big) d.className = 'big'; $('toasts').append(d); while ($('toasts').children.length > 4) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), big ? 5200 : 3200); },
@@ -78,7 +81,8 @@ function build(name, from) {
   const s = L.spawn[from] || L.spawn.default; P.x = s[0]; P.z = s[1]; P.y = W.ground(P.x, P.z, 3, .3); P.yaw = P.face = s[2]; P.pitch = -.03; P.vx = P.vy = P.vz = 0; P.camY = P.y; P.climbing = false; P.inv = 1.5;
   items = []; L.items.forEach((d, i) => { if (d.id && S.taken[d.id]) return; if (d.show && !d.show()) return; const m = itemMesh(d.type, d.i ?? i); m.position.set(d.x, d.y, d.z); m.rotation.y = i * 1.7; scene.add(m); items.push({ ...d, mesh: m, base: d.y, ph: i }); });
   npcs = L.npcs; for (const n of npcs) { n.mesh.position.set(n.x, n.y, n.z); n.mesh.rotation.y = n.ry; n.home = n.ry; scene.add(n.mesh); W.add({ x: n.x, z: n.z, r: .5 * n.mesh.scale.x, y0: n.y, y1: n.y + 1.2 * n.mesh.scale.x }); }
-  hunters = (L.hunters || []).map(d => { const p = d.path[0]; scene.add(d.mesh); return { ...d, x: p[0], z: p[1], y: 0, step: 1.4, i: 1, state: 'patrol', aware: 0, cd: 0, stuck: 0, lost: 0, yaw: 0, sp: 0, last: null, grounded: true, tick: 0, distract: 0 }; });
+  hunters = (L.hunters || []).map(d => { const p = d.path[0]; scene.add(d.mesh); const h = { ...d, x: p[0], z: p[1], y: 0, step: 1.4, i: 1, state: 'patrol', aware: 0, cd: 0, stuck: 0, lost: 0, yaw: 0, sp: 0, last: null, grounded: true, tick: 0, distract: 0 }; if (h.human && !h.hit) h.giant = new Giant(h, scene, !isTouch && pic.level > 1); return h; });
+  shade = new Shade(L, B.lights); P.lit = 1; P.shT = 0;
   traps = (L.traps || []).map(([x, z, id]) => { const m = trapMesh(); m.position.set(x, W.ground(x, z, 2), z); m.rotation.y = x; scene.add(m); return { x, z, m, id, on: true }; });
   room = L.roomba ? Object.assign(L.roomba, { y: 0, r: 2.2, h: .9, step: .1, y0: .05, y1: 1.05, vx: 0, vz: 0, grounded: true, dyn: 1 }) : null; if (room) { scene.add(room.mesh); W.dyn.push(room); }
   hawk = L.hawk ? { m: L.hawk, exp: 0, state: 'circle', k: 0 } : null; if (hawk) { scene.add(hawk.m); hawk.sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: '#000', transparent: true, opacity: 0, depthWrite: false })); hawk.sh.material.color.set('#05060c'); scene.add(hawk.sh); }
@@ -92,7 +96,7 @@ let loading = false;
 function go(name, from, quiet) {
   if (loading) return; loading = true; $('fade').style.opacity = 1; sfx('door'); const back = mode === 'play' || mode === 'talk' ? 'play' : mode; if (mode === 'play') mode = 'load';
   setTimeout(async () => {
-    await Promise.all([need(name), name === 'apartment' && S.flags.friday === 1 && need('friday')]); S.map = name; build(name, from); if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); mode = back === 'load' ? 'play' : back; hud(); save(); R.setRenderTarget(pic.level ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); last = performance.now();
+    await Promise.all([need(name), name === 'apartment' && S.flags.friday === 1 && need('friday')]); S.map = name; build(name, from); if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); resetUpstairs(); mode = back === 'load' ? 'play' : back; hud(); save(); R.setRenderTarget(pic.level ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); last = performance.now();
     $('fade').style.opacity = 0; loading = false; const pl = $('place'); pl.children[0].textContent = L.title; pl.children[1].textContent = L.sub; pl.classList.add('on'); setTimeout(() => pl.classList.remove('on'), 2600);
   }, 460);
 }
@@ -121,7 +125,8 @@ const HINTS = [
   [() => L.name === 'burrow' && friday.canStart(S) && S.stage > 3 && t - L.t0 < 9, () => 'Bodkin is waving you over to the workbench. It is about Friday.'],
   [() => S.stage === 0 && L.name === 'burrow', () => isTouch ? 'Use the left stick to move and drag to look. Mama Brie is by the drawers.' : 'W A S D to run, mouse to look. Mama Brie is under the yellow marker.'],
   [() => S.stage === 1 && L.name === 'apartment' && t - L.t0 < 9, () => isTouch ? 'Tap Sniff to smell food through walls.' : 'Press Q to sniff. You can smell food, and danger, through walls.'],
-  [() => S.stage === 1 && L.name === 'apartment' && t - L.t0 < 20, () => 'Run at hanging cloth to climb it. Towels, tablecloths and curtains all work.'],
+  [() => S.stage === 1 && L.name === 'apartment' && t - L.t0 < 18, () => 'Stay out of the light. In the dark he can only find you up close, or with his phone.'],
+  [() => S.stage === 1 && L.name === 'apartment' && t - L.t0 < 28, () => 'Run at hanging cloth to climb it. Towels, tablecloths and curtains all work.'],
   [() => L.name === 'street' && t - L.t0 < 9 && S.stage === 3, () => 'Cars are hollow underneath. Only the wheels can hurt you.'],
   [() => L.name === 'alley' && !S.flags.heap_ok && t - L.t0 < 12, () => 'The guards don\'t know you. Sneak along the bags, or outrun them to the red dumpster.'],
   [() => L.name === 'subway' && P.y < -6, () => 'When the train comes, get into the gutter between the rails.'],
@@ -233,25 +238,35 @@ function movePlayer(dt) {
   if ((P.grounded || P.climbing) && v > 1) { P.step_t += v * dt; if (P.step_t > (P.sneak ? 9 : 2.6)) { P.step_t = 0; sfx('step'); } }
   if (moving) P.face += angDiff(P.face, P.climbing ? Math.atan2(-hc.nx, -hc.nz) : Math.atan2(wx, wz)) * (1 - Math.exp(-12 * dt)); P.inv -= dt; P.run = run;
 }
+// what the giant needs to know about the world
+const ctx = { P, get W() { return W; }, get t() { return t; }, sfx, hurt: (...a) => hurt(...a), toast: G.toast };
+function bark(h, lines, gap = 9) { if (h.bark_t < 0) { G.toast(`${h.name}: ${lines[Math.random() * lines.length | 0]}`); h.bark_t = gap; } }
+function search(h, at, wait) { const q = at && h.giant ? h.giant.hidingPlace(W, at) : at; Object.assign(h, { state: 'search', last: q, there: !q, low: !!(q && covered(W, q[0], 0, q[1])), wait, stuck: 0 }); }
 function updateHunter(h, dt) {
-  const dx = P.x - h.x, dz = P.z - h.z, d = Math.hypot(dx, dz), hidden = (P.sneak ? .55 : 1) * (S.up.musk ? .78 : 1) * (h.distract > 0 ? .2 : 1); h.cd -= dt; h.tick -= dt; h.bark_t = (h.bark_t || 0) - dt;
-  if (h.tick <= 0) { h.tick = .12; const a = Math.abs(angDiff(h.yaw, Math.atan2(dx, dz))), rng_ = h.sight * hidden * (h.state === 'chase' ? 1.3 : 1); h.sees = d < rng_ && (a < h.fov || d < 5 * hidden || h.state === 'chase' && a < 2) && W.sees(h.x, h.y + h.eye, h.z, P.x, P.y + .5, P.z); }
-  if (mode === 'play' && P.inv < .3) { if (h.sees) h.aware += dt * lerp(2.6, .75, clamp(d / h.sight, 0, 1)) * (P.sneak ? .6 : 1); else if (d < h.hear * P.noise * (S.up.musk ? .7 : 1)) h.aware += dt * .4 * P.noise; else h.aware -= dt * .3; } h.aware = clamp(h.aware, 0, 1);
-  if (h.aware >= 1 && h.state !== 'chase') { h.state = 'chase'; sfx('spotted'); if (h.cat) sfx('meow'); if (h.bark_t < 0) { G.toast(`${h.name}: ${h.bark[Math.random() * h.bark.length | 0]}`); h.bark_t = 9; } }
-  let tx, tz, sp = h.speed;
-  if (h.state === 'chase') {
+  const dx = P.x - h.x, dz = P.z - h.z, d = h.near = Math.hypot(dx, dz), big = h.giant, hidden = (P.sneak ? .55 : 1) * (S.up.musk ? .78 : 1) * (h.distract > 0 ? .2 : 1), vis = seen(P.lit, h.night), eye = big ? big.eye : h.eye; h.cd -= dt; h.tick -= dt; h.bark_t = (h.bark_t || 0) - dt;
+  if (h.tick <= 0) { h.tick = .12; const a = Math.abs(angDiff(h.yaw, Math.atan2(dx, dz))), rng_ = Math.max(3, h.sight * hidden * vis * (h.state === 'chase' ? 1.3 : 1)); h.sees = d < rng_ && (a < h.fov || d < Math.max(2.5, 5 * hidden * vis) || h.state === 'chase' && a < 2) && W.sees(h.x, h.y + eye, h.z, P.x, P.y + .5, P.z); }
+  // eyes can be sure it was you; ears only bring them over to look
+  if (mode === 'play' && P.inv < .3) { if (h.sees) h.aware += dt * lerp(2.6, .75, clamp(d / h.sight, 0, 1)) * (P.sneak ? .6 : 1) * lerp(.5, 1, vis); else if (d < h.hear * P.noise * (S.up.musk ? .7 : 1)) { if (h.aware < .7) h.aware = Math.min(.7, h.aware + dt * .4 * P.noise); if (h.aware > .55 && h.state === 'patrol' && !(h.distract > 0)) { search(h, [P.x, P.z], 2.6); if (h.human) bark(h, ['What was that?', 'Hello?'], 5); } } else h.aware -= dt * .3; } h.aware = clamp(h.aware, 0, 1);
+  if (h.aware >= 1 && h.state !== 'chase') { h.state = 'chase'; h.lost = 0; h.last = [P.x, P.z]; sfx('spotted'); if (h.cat) sfx('meow'); bark(h, h.bark); }
+  let tx, tz, sp = h.speed, stop = h.reach * .55; const busy = big?.attack(ctx, dt);
+  if (busy) h.stuck = 0;
+  else if (h.state === 'chase') {
     if (h.sees) { h.last = [P.x, P.z]; h.lost = 0; } else { h.lost += dt; if (h.lost < .7) h.last = [P.x, P.z]; } [tx, tz] = h.last || [P.x, P.z]; sp = h.chase * (S.inv.manchego && h.cat ? .95 : 1);
-    if (h.lost > 3.2 || h.stuck > 1.6) { h.state = 'search'; h.wait = 2.2; h.aware = .35; h.stuck = 0; }
-    if (d < h.reach && P.y < h.y + (h.cat ? 5 : h.rat ? 2 : 9.5) && h.cd <= 0 && W.sees(h.x, h.y + 1, h.z, P.x, P.y + .5, P.z)) { h.cd = 1.8; hurt(h.dmg, h.x, h.z, h.cat ? 'Papaya swats you!' : h.rat ? 'The guard bowls you over!' : h.hit || 'Swatted with a slipper!', 15); h.aware = .5; h.state = 'search'; h.wait = 1.6; }
-  } else if (h.state === 'search') { h.wait -= dt; h.yaw += Math.sin(t * 2.2) * dt * 1.6; if (h.wait <= 0) h.state = 'patrol'; }
-  else { if (h.distract > 0) { h.distract -= dt; [tx, tz] = [-10, 30]; } else { const p = h.path[h.i]; [tx, tz] = p; if (Math.hypot(p[0] - h.x, p[1] - h.z) < 1.6 || h.stuck > 1.4) { h.i = (h.i + 1) % h.path.length; h.stuck = 0; } } }
-  let v = 0; if (tx !== undefined) { const ex = tx - h.x, ez = tz - h.z, e = Math.hypot(ex, ez); h.yaw += angDiff(h.yaw, Math.atan2(ex, ez)) * (1 - Math.exp(-(h.state === 'chase' ? 7 : 3.5) * dt)); if (e > (h.state === 'chase' ? h.reach * .55 : 1)) { const ox = h.x, oz = h.z; W.move(h, ex / e * sp * dt, -20 * dt, ez / e * sp * dt); v = Math.hypot(h.x - ox, h.z - oz) / dt; h.stuck = v < sp * .3 ? h.stuck + dt : Math.max(0, h.stuck - dt); } }
-  h.sp = damp(h.sp, v, 9, dt); h.mesh.position.set(h.x, h.y, h.z); h.mesh.rotation.y = h.yaw; h.mesh.userData.anim(t, h.sp, dt);
-  if (h.human && h.sp > 2) { const w = Math.sin(h.mesh.userData.walk); if (Math.sign(w) !== h.sg) { h.sg = Math.sign(w); sfx('stomp', clamp(1.2 - d / 45, 0, 1)); if (d < 14) P.shake = Math.max(P.shake, .1); } feet(h, h.mesh, h.yaw, 0, 'Stepped on!'); }
+    if (big) { stop = h.sees ? big.crouch > .1 ? 13 : 6.8 : 3; if (h.sees && d < 17) h.stuck = 0; }
+    if (h.lost > (big ? 1.6 : 3.2) || h.stuck > 1.6) { search(h, h.last, big ? 4.5 : 2.2); h.aware = .35; if (h.human) bark(h, h.lostSay || h.bark, 5); }
+    if (!big && d < h.reach && P.y < h.y + (h.cat ? 5 : h.rat ? 2 : 9.5) && h.cd <= 0 && W.sees(h.x, h.y + 1, h.z, P.x, P.y + .5, P.z)) { h.cd = 1.8; hurt(h.dmg, h.x, h.z, h.cat ? 'Papaya swats you!' : h.hit || 'The guard bowls you over!', 15); h.aware = .5; search(h, null, 1.6); }
+  } else if (h.state === 'search') {
+    if (!h.there) { [tx, tz] = h.last; const e = Math.hypot(tx - h.x, tz - h.z); stop = big ? h.low ? 12 : 9 : 2; sp = h.speed * 1.25; if (e < stop + .5 || h.stuck > .5) { h.there = true; h.stuck = 0; tx = undefined; } }
+    else { h.wait -= dt; if (big && h.last) h.yaw += angDiff(h.yaw, Math.atan2(h.last[0] - h.x, h.last[1] - h.z)) * (1 - Math.exp(-4 * dt)); else h.yaw += Math.sin(t * 2.2) * dt * 1.6; if (h.wait <= 0) h.state = 'patrol'; }
+  } else { if (h.distract > 0) { h.distract -= dt; [tx, tz] = [-10, 30]; } else { const p = h.path[h.i]; [tx, tz] = p; const at = Math.hypot(p[0] - h.x, p[1] - h.z) < 1.6; if (at || h.stuck > 1.4) { h.i = (h.i + 1) % h.path.length; h.stuck = 0; if (at && p.length > 2) { search(h, [p[2], p[3]], 3.4); h.there = true; } } } }
+  let v = 0; if (tx !== undefined) { const ex = tx - h.x, ez = tz - h.z, e = Math.hypot(ex, ez); h.yaw += angDiff(h.yaw, Math.atan2(ex, ez)) * (1 - Math.exp(-(h.state === 'chase' ? 7 : 3.5) * dt)); if (e > (h.state === 'patrol' ? 1 : stop) && !(big?.crouch > .3)) { const ox = h.x, oz = h.z; W.move(h, ex / e * sp * dt, -20 * dt, ez / e * sp * dt); v = Math.hypot(h.x - ox, h.z - oz) / dt; h.stuck = v < sp * .3 ? h.stuck + dt : Math.max(0, h.stuck - dt); } }
+  h.sp = damp(h.sp, v, 9, dt); h.mesh.position.set(h.x, h.y, h.z); h.mesh.rotation.y = h.yaw; if (big) big.update(ctx, dt); else h.mesh.userData.anim(t, h.sp, dt);
+  if (h.human && h.sp > 2) { const w = Math.cos(h.mesh.userData.walk); if (Math.sign(w) !== h.sg) { h.sg = Math.sign(w); heardStep(h, P, W, h.state === 'chase'); if (d < 14) P.shake = Math.max(P.shake, .1); } feet(h, h.mesh, h.yaw, 0, 'Stepped on!'); }
   danger = Math.max(danger, h.state === 'chase' ? 2 : h.aware > .12 ? 1 + h.aware * .5 : 0);
 }
-function feet(o, mesh, yaw, y, why) { if (P.y - y > 1.4 || P.inv > 0 || Math.hypot(P.x - o.x, P.z - o.z) > 8) return; for (const l of mesh.userData.legs) { const a = -l.rotation.x, f = Math.sin(a) * 10.5, sx = l.position.x, fx_ = o.x + Math.sin(yaw) * (f + .7) + Math.cos(yaw) * sx, fz = o.z + Math.cos(yaw) * (f + .7) - Math.sin(yaw) * sx; if (l.userData.k.rotation.x < .25 && Math.hypot(P.x - fx_, P.z - fz) < 1.45) { hurt(1, fx_, fz, why); return; } } }
+function feet(o, mesh, yaw, y, why) { if (P.y - y > 1.4 || P.inv > 0 || o.giant?.move || Math.hypot(P.x - o.x, P.z - o.z) > 8) return; for (const l of mesh.userData.legs) { const a = -l.rotation.x, f = Math.sin(a) * 10.5, sx = l.position.x, fx_ = o.x + Math.sin(yaw) * (f + .7) + Math.cos(yaw) * sx, fz = o.z + Math.cos(yaw) * (f + .7) - Math.sin(yaw) * sx; if (l.userData.k.rotation.x < .25 && Math.hypot(P.x - fx_, P.z - fz) < 1.45) { hurt(1, fx_, fz, why); return; } } }
 function updateWorld(dt) {
+  P.shT -= dt; if (P.shT <= 0) { P.shT = .1; P.raw = shade.at(W, P.x, P.y + .5, P.z); P.beam = Math.max(0, ...hunters.map(h => h.giant?.lights(W, P.x, P.y + .5, P.z) || 0)); } P.lit = damp(P.lit, Math.max(P.raw, P.beam), 7, dt);
   danger = 0; for (const h of hunters) if (h.held > 0) { h.held -= dt; h.yaw += Math.sin(t * 9) * dt * 1.5; h.mesh.rotation.y = h.yaw; h.mesh.userData.anim(t, 1.2, dt); } else updateHunter(h, dt);
   if (work) { work.t += dt; if (near?.spot !== work.s || work.t > .25 && P.v > 2.5 || !work.s.on()) work = null; else { if ((work.t * 4 | 0) !== ((work.t - dt) * 4 | 0)) sfx('step'); if (work.t >= work.s.time) { const s = work.s; work = null; s.use(); } } }
   if (L.name === 'bodega' && S.rep.pigeons >= 2) { L.pt = (L.pt ?? 6) - dt; if (L.pt < 0) { L.pt = 24; const h = hunters[0]; if (h && h.state !== 'chase') { h.distract = 9; h.aware = 0; G.toast('The Ledge is putting on a show at the window. Papaya is spellbound.'); sfx('pigeons'); } } }
@@ -270,7 +285,7 @@ function updateTrain(T, dt) {
 }
 function updateHawk(dt) {
   const h = hawk, m = h.m, talkSafe = npcs.some(n => Math.hypot(n.x - P.x, n.z - P.z) < 9), cover = P.climbing || W.ray(P.x, P.y + .9, P.z, 0, 1, 0, 60) < 59 || talkSafe; m.userData.anim(t);
-  if (h.state === 'circle') { h.k += dt * .5; const R_ = 44; h.x = P.x + Math.sin(h.k) * R_; h.z = P.z + Math.cos(h.k) * R_; h.y = 58; m.rotation.set(0, h.k + Math.PI / 2, -.3); h.exp = clamp(h.exp + dt * (cover ? -2.5 : P.sneak ? .55 : 1), 0, 12); h.sh.material.opacity = clamp((h.exp - 5) / 7, 0, .7); h.sh.position.set(P.x + Math.sin(t) * 1.5, W.ground(P.x, P.z, P.y + .3) + .12, P.z); h.sh.scale.setScalar(lerp(26, 11, clamp((h.exp - 5) / 7, 0, 1))); if (h.exp > 5 && !h.told) { h.told = true; G.toast('A shadow slides over you. Find cover!', true); } if (h.exp < 2) h.told = false; if (h.exp > 5) danger = Math.max(danger, 1); if (h.exp >= 12) { h.state = 'dive'; h.k2 = 0; h.s = [h.x, h.y, h.z]; sfx('hawk'); } }
+  if (h.state === 'circle') { h.k += dt * .5; const R_ = 44; h.x = P.x + Math.sin(h.k) * R_; h.z = P.z + Math.cos(h.k) * R_; h.y = 58; m.rotation.set(0, h.k + Math.PI / 2, -.3); h.exp = clamp(h.exp + dt * (cover ? -2.5 : (P.sneak ? .55 : 1) * lerp(.5, 1, P.lit)), 0, 12); h.sh.material.opacity = clamp((h.exp - 5) / 7, 0, .7); h.sh.position.set(P.x + Math.sin(t) * 1.5, W.ground(P.x, P.z, P.y + .3) + .12, P.z); h.sh.scale.setScalar(lerp(26, 11, clamp((h.exp - 5) / 7, 0, 1))); if (h.exp > 5 && !h.told) { h.told = true; G.toast('A shadow slides over you. Find cover!', true); } if (h.exp < 2) h.told = false; if (h.exp > 5) danger = Math.max(danger, 1); if (h.exp >= 12) { h.state = 'dive'; h.k2 = 0; h.s = [h.x, h.y, h.z]; sfx('hawk'); } }
   else if (h.state === 'dive') { danger = 2; h.k2 += dt / 1.5; if (h.k2 < .72) h.to = [P.x + P.vx * .1, P.y, P.z + P.vz * .1]; const e = h.k2 * h.k2; h.x = lerp(h.s[0], h.to[0], e); h.y = lerp(h.s[1], h.to[1] + 1, e); h.z = lerp(h.s[2], h.to[2], e); m.lookAt(h.to[0], h.to[1], h.to[2]); h.sh.material.opacity = .8; h.sh.scale.setScalar(lerp(11, 5, h.k2)); h.sh.position.set(h.to[0], h.to[1] + .12, h.to[2]); if (h.k2 >= 1) { if (!cover && Math.hypot(P.x - h.x, P.z - h.z) < 2.6 && P.y < h.to[1] + 3) hurt(2, h.x - 1, h.z, 'Talons!', 14); else G.toast('The hawk misses.'); h.state = 'rise'; h.k2 = 0; h.exp = 0; h.s = [h.x, h.y, h.z]; } }
   else { h.k2 += dt / 2.4; h.y = lerp(h.s[1], 58, h.k2); h.x += dt * 14; h.sh.material.opacity = 0; m.rotation.set(-.4, Math.PI / 2, 0); if (h.k2 >= 1) { h.state = 'circle'; h.told = false; } } m.position.set(h.x, h.y, h.z);
 }
@@ -313,7 +328,7 @@ function step(dt) {
 function lightEyes(dt) {
   const o = L.sun[2], u = 2 * SH / sun.shadow.mapSize.x; _d.set(...o).normalize(); _a.set(_d.z, 0, -_d.x).normalize(); _b.crossVectors(_d, _a);
   const p = sun.target.position.set(P.x, P.y, P.z), k = p.dot(_a), m = p.dot(_b); p.addScaledVector(_a, Math.round(k / u) * u - k).addScaledVector(_b, Math.round(m / u) * u - m); sun.position.copy(p).addScaledVector(_d, 80);
-  const e = cam.position, lit = W.ray(e.x, e.y, e.z, _d.x, _d.y, _d.z, 60, true) >= 59; eyes = damp(eyes, lit ? 1 : L.look.dark, lit ? 2.6 : 1.1, dt); R.toneMappingExposure = L.look.ex * eyes;
+  const e = cam.position, lit = W.ray(e.x, e.y, e.z, _d.x, _d.y, _d.z, 60, true) >= 59; eyes = damp(eyes, P.beam > .3 ? .8 : lit ? 1 : L.look.dark, lit || P.beam > .3 ? 2.6 : 1.1, dt); R.toneMappingExposure = L.look.ex * eyes;
   cam.updateMatrixWorld(); air.userData.tick(t, e, sun, R.domElement.height);
 }
 function frame(now) {
@@ -321,10 +336,11 @@ function frame(now) {
   if (mode !== 'menu' && mode !== 'end') step(dt); if (mode === 'load') return; updateCamera(dt);
   lightEyes(dt);
   if (snow) { const a = snow.geometry.attributes.position, A = a.array; for (let i = 0; i < A.length; i += 3) { A[i] += Math.sin(t + i) * dt * .8 + dt * 1.2; A[i + 1] -= dt * (3 + i % 5 * .4); if (A[i + 1] < 0) A[i + 1] += 40; A[i] = ((A[i] - P.x) % 80 + 120) % 80 - 40 + P.x; A[i + 2] = ((A[i + 2] - P.z) % 80 + 120) % 80 - 40 + P.z; } a.needsUpdate = true; }
-  pic.render(scene, cam, sun, t, L.look); tickMusic(danger >= 2 ? 1 : danger ? .3 : 0);
+  pic.render(scene, cam, sun, t, L.look); tickMusic(danger >= 2 ? 1 : danger ? .3 : 0); tickFear(dt, mode === 'play' ? danger : 0, mode === 'menu' || mode === 'end');
+  if (L.name === 'burrow' && !S.flags.ended && (mode === 'play' || mode === 'talk') && tickUpstairs(dt, P, mode === 'talk')) P.shake = Math.max(P.shake, .04);
   if (mode === 'talk') { const l = node.t[li]; if (chars >= l.length) { if ($('line').textContent !== l) $('line').textContent = l; } else { const pc = chars | 0; chars += dt * 52; if ((chars | 0) % 4 === 0 && pc !== (chars | 0) && chars < l.length) sfx(talkTo.tribe); $('line').textContent = l.slice(0, chars | 0); if (chars > l.length) $('line').textContent = l; } }
-  if (mode !== 'title') { markers(); $('stam').firstChild.style.transform = `scaleX(${P.stam})`; const e = $('eye'), s = danger >= 2 ? 2 : danger > 0 ? 1 : 0; if (+e.dataset.s !== s) { e.dataset.s = s; $('eyet').textContent = ['Hidden', 'Something noticed', 'Spotted!'][s]; } e.style.visibility = hunters.length || hawk ? 'visible' : 'hidden'; let h = ''; if (mode === 'play') for (const [c, m] of HINTS) if (c()) { h = m(); break; } if (h !== lastHint) $('hint').textContent = lastHint = h; }
-  if (raw < .4) { frames++; fT += raw; } if (fT > 2.5) { const fps = frames / fT; if (pref.qual === 'auto' && !document.hidden && !testing) { rough = fps < 38 ? rough + 1 : 0; if (rough > 1 && pic.level > 1) { pic.setLevel(1); rough = 0; } else if (rough && pic.level < 2 && px > .6) setPx(Math.max(.6, px * .82)); else if (fps > 58 && pic.level > 1 && px < Math.min(devicePixelRatio, 1.5) && slow < 3) { slow++; setPx(Math.min(px * 1.1, devicePixelRatio, 1.5)); } } frames = fT = 0; }
+  if (mode !== 'title') { markers(); $('stam').firstChild.style.transform = `scaleX(${P.stam})`; const e = $('eye'), s = danger >= 2 ? 2 : danger > 0 ? 1 : 0, dark = P.lit < (e.dataset.d === '1' ? .45 : .32), hunt = hunters.some(h => h.state === 'search' && h.aware > .12), say = s === 2 ? 'Spotted!' : hunt ? 'Searching for you' : s ? 'Something noticed' : dark ? 'Hidden in the dark' : 'In the light'; e.dataset.s = s; e.dataset.d = dark ? 1 : 0; if ($('eyet').textContent !== say) $('eyet').textContent = say; $('lit').firstChild.style.transform = `scaleX(${P.lit})`; $('vig').classList.toggle('dark', dark && !!hunters.length); e.style.visibility = hunters.length || hawk ? 'visible' : 'hidden'; let h = ''; if (mode === 'play') for (const [c, m] of HINTS) if (c()) { h = m(); break; } if (h !== lastHint) $('hint').textContent = lastHint = h; }
+  if (raw < .4) { frames++; fT += raw; } if (fT > 2.5) { const fps = frames / fT; if (pref.qual === 'auto' && !document.hidden && !testing) { rough = fps < 38 ? rough + 1 : 0; if (rough > 1 && pic.level > 1) { pic.setLevel(1); rough = 0; for (const h of hunters) if (h.giant) h.giant.torch.castShadow = false; } else if (rough && pic.level < 2 && px > .6) setPx(Math.max(.6, px * .82)); else if (fps > 58 && pic.level > 1 && px < Math.min(devicePixelRatio, 1.5) && slow < 3) { slow++; setPx(Math.min(px * 1.1, devicePixelRatio, 1.5)); } } frames = fT = 0; }
 }
 let testing = false;
 
