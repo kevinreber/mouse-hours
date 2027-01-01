@@ -256,10 +256,14 @@ export class Builder {
     return this.panel(canvasTex(W, H, g => {
       if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, W, H); }
       const L = text.split('\n'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.fg || '#fff';
-      let fs = H / L.length * .74; const fam = o.font || '"Lilita One", Impact, sans-serif';
-      g.font = `${fs}px ${fam}`; const mw = Math.max(...L.map(l => g.measureText(l).width)); if (mw > W * .92) { fs *= W * .92 / mw; g.font = `${fs}px ${fam}`; }
+      let fs = H / L.length * .74; const fam = o.font || '"Arial Narrow", "Helvetica Neue Condensed", "Roboto Condensed", Impact, sans-serif';
+      g.font = `800 ${fs}px ${fam}`; const mw = Math.max(...L.map(l => g.measureText(l).width)); if (mw > W * .92) { fs *= W * .92 / mw; g.font = `800 ${fs}px ${fam}`; }
       if (o.neon) { g.shadowColor = o.fg; g.shadowBlur = 26; }
       L.forEach((l, i) => g.fillText(l, W / 2, H * (i + .53) / L.length));
+      if (!o.neon) { // worn paint, runs of dirt and, on boards, screws
+        const r = rng(text.length * 13 + (w * 10 | 0)); g.shadowBlur = 0; g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 420; i++) { g.globalAlpha = r() * (o.glow ? .1 : .22); g.fillStyle = i % 4 ? '#1c130c' : '#cbbfa8'; g.beginPath(); g.ellipse(r() * W, r() * H, 1 + r() * r() * 26, 1 + r() * r() * 9, r() * 6, 0, 7); g.fill(); } for (let i = 0; i < 30; i++) { g.globalAlpha = r() * .13; g.fillStyle = '#120c08'; g.fillRect(r() * W, 0, 2 + r() * 9, H * (.2 + r() * .8)); }
+        g.globalAlpha = 1; if (o.bg && !o.glow) { const a = g.createLinearGradient(0, 0, 0, H); a.addColorStop(0, '#fff2'); a.addColorStop(.06, '#fff0'); a.addColorStop(.9, '#0000'); a.addColorStop(1, '#0006'); g.fillStyle = a; g.fillRect(0, 0, W, H); const s = Math.min(W, H) * .035; for (const x of [s * 2, W - s * 2]) for (const y of [s * 2, H - s * 2]) { g.fillStyle = '#0007'; g.beginPath(); g.arc(x + s * .15, y + s * .2, s, 0, 7); g.fill(); g.fillStyle = '#8d8a84'; g.beginPath(); g.arc(x, y, s * .85, 0, 7); g.fill(); g.fillStyle = '#3a3835'; g.fillRect(x - s * .6, y - s * .1, s * 1.2, s * .2); } } g.globalCompositeOperation = 'source-over';
+      }
     }, false), x, y, z, w, h, { ...o, alpha: !o.bg });
   }
   light(color, x, y, z, i, dist, h = 0) {
