@@ -11,6 +11,7 @@ import { TRIBES, STAGES, SIDE, talk, rank } from './story.js';
 import { Shade, seen, covered } from './shade.js';
 import { Giant } from './giant.js';
 import { startAudio, sfx, setMood, tickMusic, setMuted, suspend } from './audio.js';
+import { tickFear, heardStep, tickUpstairs, resetUpstairs } from './dread.js';
 
 const $ = id => document.getElementById(id), KEY = 'small-hours-save-1', PREF = 'small-hours-prefs';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
@@ -93,7 +94,7 @@ let loading = false;
 function go(name, from, quiet) {
   if (loading) return; loading = true; $('fade').style.opacity = 1; sfx('door'); const back = mode === 'play' || mode === 'talk' ? 'play' : mode; if (mode === 'play') mode = 'load';
   setTimeout(async () => {
-    await need(name); S.map = name; build(name, from); if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); mode = back === 'load' ? 'play' : back; hud(); save(); R.setRenderTarget(pic.level ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); last = performance.now();
+    await need(name); S.map = name; build(name, from); if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); resetUpstairs(); mode = back === 'load' ? 'play' : back; hud(); save(); R.setRenderTarget(pic.level ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); last = performance.now();
     $('fade').style.opacity = 0; loading = false; const pl = $('place'); pl.children[0].textContent = L.title; pl.children[1].textContent = L.sub; pl.classList.add('on'); setTimeout(() => pl.classList.remove('on'), 2600);
   }, 460);
 }
@@ -253,7 +254,7 @@ function updateHunter(h, dt) {
   } else { if (h.distract > 0) { h.distract -= dt; [tx, tz] = [-10, 30]; } else { const p = h.path[h.i]; [tx, tz] = p; const at = Math.hypot(p[0] - h.x, p[1] - h.z) < 1.6; if (at || h.stuck > 1.4) { h.i = (h.i + 1) % h.path.length; h.stuck = 0; if (at && p.length > 2) { search(h, [p[2], p[3]], 3.4); h.there = true; } } } }
   let v = 0; if (tx !== undefined) { const ex = tx - h.x, ez = tz - h.z, e = Math.hypot(ex, ez); h.yaw += angDiff(h.yaw, Math.atan2(ex, ez)) * (1 - Math.exp(-(h.state === 'chase' ? 7 : 3.5) * dt)); if (e > (h.state === 'patrol' ? 1 : stop) && !(big?.crouch > .3)) { const ox = h.x, oz = h.z; W.move(h, ex / e * sp * dt, -20 * dt, ez / e * sp * dt); v = Math.hypot(h.x - ox, h.z - oz) / dt; h.stuck = v < sp * .3 ? h.stuck + dt : Math.max(0, h.stuck - dt); } }
   h.sp = damp(h.sp, v, 9, dt); h.mesh.position.set(h.x, h.y, h.z); h.mesh.rotation.y = h.yaw; if (big) big.update(ctx, dt); else h.mesh.userData.anim(t, h.sp, dt);
-  if (h.human && h.sp > 2) { const w = Math.sin(h.mesh.userData.walk); if (Math.sign(w) !== h.sg) { h.sg = Math.sign(w); sfx('stomp', clamp(1.2 - d / 45, 0, 1)); if (d < 14) P.shake = Math.max(P.shake, .1); } feet(h, h.mesh, h.yaw, 0, 'Stepped on!'); }
+  if (h.human && h.sp > 2) { const w = Math.cos(h.mesh.userData.walk); if (Math.sign(w) !== h.sg) { h.sg = Math.sign(w); heardStep(h, P, W, h.state === 'chase'); if (d < 14) P.shake = Math.max(P.shake, .1); } feet(h, h.mesh, h.yaw, 0, 'Stepped on!'); }
   danger = Math.max(danger, h.state === 'chase' ? 2 : h.aware > .12 ? 1 + h.aware * .5 : 0);
 }
 function feet(o, mesh, yaw, y, why) { if (P.y - y > 1.4 || P.inv > 0 || o.giant?.move || Math.hypot(P.x - o.x, P.z - o.z) > 8) return; for (const l of mesh.userData.legs) { const a = -l.rotation.x, f = Math.sin(a) * 10.5, sx = l.position.x, fx_ = o.x + Math.sin(yaw) * (f + .7) + Math.cos(yaw) * sx, fz = o.z + Math.cos(yaw) * (f + .7) - Math.sin(yaw) * sx; if (l.userData.k.rotation.x < .25 && Math.hypot(P.x - fx_, P.z - fz) < 1.45) { hurt(1, fx_, fz, why); return; } } }
@@ -326,7 +327,8 @@ function frame(now) {
   if (mode !== 'menu' && mode !== 'end') step(dt); if (mode === 'load') return; updateCamera(dt);
   lightEyes(dt);
   if (snow) { const a = snow.geometry.attributes.position, A = a.array; for (let i = 0; i < A.length; i += 3) { A[i] += Math.sin(t + i) * dt * .8 + dt * 1.2; A[i + 1] -= dt * (3 + i % 5 * .4); if (A[i + 1] < 0) A[i + 1] += 40; A[i] = ((A[i] - P.x) % 80 + 120) % 80 - 40 + P.x; A[i + 2] = ((A[i + 2] - P.z) % 80 + 120) % 80 - 40 + P.z; } a.needsUpdate = true; }
-  pic.render(scene, cam, sun, t, L.look); tickMusic(danger >= 2 ? 1 : danger ? .3 : 0);
+  pic.render(scene, cam, sun, t, L.look); tickMusic(danger >= 2 ? 1 : danger ? .3 : 0); tickFear(dt, mode === 'play' ? danger : 0, mode === 'menu' || mode === 'end');
+  if (L.name === 'burrow' && !S.flags.ended && (mode === 'play' || mode === 'talk') && tickUpstairs(dt, P, mode === 'talk')) P.shake = Math.max(P.shake, .04);
   if (mode === 'talk') { const l = node.t[li]; if (chars >= l.length) { if ($('line').textContent !== l) $('line').textContent = l; } else { const pc = chars | 0; chars += dt * 52; if ((chars | 0) % 4 === 0 && pc !== (chars | 0) && chars < l.length) sfx(talkTo.tribe); $('line').textContent = l.slice(0, chars | 0); if (chars > l.length) $('line').textContent = l; } }
   if (mode !== 'title') { markers(); $('stam').firstChild.style.transform = `scaleX(${P.stam})`; const e = $('eye'), s = danger >= 2 ? 2 : danger > 0 ? 1 : 0, dark = P.lit < (e.dataset.d === '1' ? .45 : .32), hunt = hunters.some(h => h.state === 'search' && h.aware > .12), say = s === 2 ? 'Spotted!' : hunt ? 'Searching for you' : s ? 'Something noticed' : dark ? 'Hidden in the dark' : 'In the light'; e.dataset.s = s; e.dataset.d = dark ? 1 : 0; if ($('eyet').textContent !== say) $('eyet').textContent = say; $('lit').firstChild.style.transform = `scaleX(${P.lit})`; $('vig').classList.toggle('dark', dark && !!hunters.length); e.style.visibility = hunters.length || hawk ? 'visible' : 'hidden'; let h = ''; if (mode === 'play') for (const [c, m] of HINTS) if (c()) { h = m(); break; } if (h !== lastHint) $('hint').textContent = lastHint = h; }
   if (raw < .4) { frames++; fT += raw; } if (fT > 2.5) { const fps = frames / fT; if (pref.qual === 'auto' && !document.hidden && !testing) { rough = fps < 38 ? rough + 1 : 0; if (rough > 1 && pic.level > 1) { pic.setLevel(1); rough = 0; for (const h of hunters) if (h.giant) h.giant.torch.castShadow = false; } else if (rough && pic.level < 2 && px > .6) setPx(Math.max(.6, px * .82)); else if (fps > 58 && pic.level > 1 && px < Math.min(devicePixelRatio, 1.5) && slow < 3) { slow++; setPx(Math.min(px * 1.1, devicePixelRatio, 1.5)); } } frames = fT = 0; }

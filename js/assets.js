@@ -73,7 +73,7 @@ export function human(kind, { phone = false, tint, scale = 1 } = {}) {
   }
   let walk = null;
   g.userData.anim = (t, sp = 0, dt = 0, ph = 0) => {
-    const k = Math.min(sp / 5, 1), run = Math.min(Math.max(sp - 7, 0) / 4, 1), amp = (.4 + run * .16) * k; walk = (walk ?? ph) + sp * dt * (.37 - run * .08) / scale; const w = walk; let low = 9; const cr = act.crouch, st = act.stomp, lean = cr * 2.05 + act.bend, level = v => v.applyAxisAngle(X, -lean); // level: a direction in the room, as seen from a leaning chest
+    const k = Math.min(sp / 5, 1), run = Math.min(Math.max(sp - 7, 0) / 4, 1), amp = (.4 + run * .16) * k; walk = (walk ?? ph) + sp * dt * (.37 - run * .08) / scale; const w = g.userData.walk = walk; let low = 9; const cr = act.crouch, st = act.stomp, lean = cr * 2.05 + act.bend, level = v => v.applyAxisAngle(X, -lean); // level: a direction in the room, as seen from a leaning chest
     for (const l of legs) {
       const p = w + (l.s > 0 ? Math.PI : 0), s = Math.sin(p), c = Math.cos(p), back = l.s < 0; let hip = -s * amp - .05 * k, knee = (Math.max(0, Math.cos(p - .15)) ** 1.4 * (.9 + run * .5) + .07) * k;
       if (st) { hip = mix(hip, back ? mix(-.42, -1.2, act.lift) : mix(.36, .05, act.lift), st); knee = mix(knee, back ? mix(.03, 1.25, act.lift) : .06, st); } // legs[0] does the stomping
