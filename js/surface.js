@@ -115,7 +115,7 @@ export function makeSurfaces(R) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 }); m.defines = { ...m.defines, DETAIL: detail.level };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uni);
-    s.vertexShader = VERT + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTuv = tuv; vTint = tint.rgb * tint.rgb; vFam = floor(tint.a * 255. + .5);').replace('#include <project_vertex>', '#include <project_vertex>\n vWorld = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.vertexShader = 'invariant gl_Position;\n' + VERT + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTuv = tuv; vTint = tint.rgb * tint.rgb; vFam = floor(tint.a * 255. + .5);').replace('#include <project_vertex>', '#include <project_vertex>\n vWorld = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', () => '#include <common>\n' + FRAG).replace('#include <map_fragment>', () => MAP)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp((sFam < ${LAYERS.length}. ? texN.b : 1.) * fa.z + ((wBig - .5) * .3 + (wMid - .5) * .2 + (wFine - .5) * .15) * fb.x, .06, 1.);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fa.w;')
@@ -124,6 +124,13 @@ export function makeSurfaces(R) {
       .replace('#include <lights_fragment_begin>', () => LIGHTS).replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= sAO; reflectedLight.indirectSpecular *= mix(.25, 1., smoothstep(-.9, .1, (vec4(normal, 0.) * viewMatrix).y)) * clamp(pow(dot(normal, normalize(vViewPosition)) + sAO, 2.) - 1. + sAO, 0., 1.);');
   };
   m.customProgramCacheKey = () => 'surface' + m.defines.DETAIL; m.userData.shared = true; mats.push(m); surfaces.material = m; return surfaces;
+}
+
+// Depth of the big surfaces first, so the costly shading above runs once per pixel however much stands behind it.
+const flat = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, toneMapped: false }); flat.userData.shared = true; flat.onBeforeCompile = s => { s.vertexShader = 'invariant gl_Position;\n' + s.vertexShader; };
+export function depthFirst(scene) {
+  const all = []; scene.traverse(o => { if (o.isMesh && o.material === surfaces.material) all.push(o); });
+  for (const o of all) { const d = new THREE.Mesh(o.geometry, flat); d.renderOrder = -10; d.matrixAutoUpdate = false; d.userData.layerOnly = d.userData.first = true; o.add(d); }
 }
 
 /* ---------- the visibility buffer ---------- */

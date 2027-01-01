@@ -6,7 +6,7 @@ import { need, fetchRest, onlyFor } from './assets.js';
 import { usePacker, nowShowing, packing } from './pack.js';
 import { carEnv } from './car.js';
 import { Picture, TIERS, motes, wear } from './look.js';
-import { makeSurfaces, setDetail, tickSurface } from './surface.js';
+import { makeSurfaces, setDetail, tickSurface, depthFirst } from './surface.js';
 import { LAYERS } from './vt.js';
 import { Visible, StillShadows } from './visible.js';
 import { rodent, mouseView } from './critters.js';
@@ -93,7 +93,7 @@ function build(name, from) {
   for (const c of L.cars || []) { c.mesh.rotation.y = c.dir * Math.PI / 2; scene.add(c.mesh); } for (const w of L.walkers || []) { w.mesh.rotation.y = w.dir * Math.PI / 2; scene.add(w.mesh); w.ph = Math.random() * 6; }
   if (L.train) L.train.t = 6;
   if (L.snow) { const n = 1100, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = Math.random() * 80; p[i * 3 + 1] = Math.random() * 40; p[i * 3 + 2] = Math.random() * 80; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); snow = new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff', size: .22, map: glowTex, transparent: true, depthWrite: false, opacity: .85 })); snow.frustumCulled = false; scene.add(snow); }
-  G.refresh(); scene.updateMatrixWorld(true); seen_.reset(scene); still.reset(scene, sun); pic.fresh = true; warm(); reflect();
+  G.refresh(); depthFirst(scene); scene.updateMatrixWorld(true); seen_.reset(scene); still.reset(scene, sun); pic.fresh = true; warm(); reflect();
 }
 // Build every shader at once, before the first frame needs them one by one.
 const warm = () => { R.setRenderTarget(pic.tier.taa ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); };
@@ -350,7 +350,7 @@ function frame(now) {
   if (mode !== 'menu' && mode !== 'end') step(dt); if (mode === 'load') return; updateCamera(dt);
   lightEyes(dt);
   if (snow) { const a = snow.geometry.attributes.position, A = a.array; for (let i = 0; i < A.length; i += 3) { A[i] += Math.sin(t + i) * dt * .8 + dt * 1.2; A[i + 1] -= dt * (3 + i % 5 * .4); if (A[i + 1] < 0) A[i + 1] += 40; A[i] = ((A[i] - P.x) % 80 + 120) % 80 - 40 + P.x; A[i + 2] = ((A[i + 2] - P.z) % 80 + 120) % 80 - 40 + P.z; } a.needsUpdate = true; }
-  seen_.lod(cam, pic.h || innerHeight); seen_.draw(cam); surf.update(); tickSurface(pic.frame); seen_.cull(cam); pic.render(scene, cam, sun, t, L.look); seen_.restore(); tickMusic(danger >= 2 ? 1 : danger ? .3 : 0); tickFear(dt, mode === 'play' ? danger : 0, mode === 'menu' || mode === 'end');
+  seen_.lod(cam, pic.h || innerHeight); seen_.draw(cam); surf.update(); tickSurface(pic.frame); seen_.cull(cam); still.move(seen_.all); pic.render(scene, cam, sun, t, L.look); seen_.restore(); tickMusic(danger >= 2 ? 1 : danger ? .3 : 0); tickFear(dt, mode === 'play' ? danger : 0, mode === 'menu' || mode === 'end');
   if (L.name === 'burrow' && !S.flags.ended && (mode === 'play' || mode === 'talk') && tickUpstairs(dt, P, mode === 'talk')) P.shake = Math.max(P.shake, .04);
   if (mode === 'talk') { const l = node.t[li]; if (chars >= l.length) { if ($('line').textContent !== l) $('line').textContent = l; } else { const pc = chars | 0; chars += dt * 52; if ((chars | 0) % 4 === 0 && pc !== (chars | 0) && chars < l.length) sfx(talkTo.tribe); $('line').textContent = l.slice(0, chars | 0); if (chars > l.length) $('line').textContent = l; } }
   if (mode !== 'title') { markers(); $('stam').firstChild.style.transform = `scaleX(${P.stam})`; const e = $('eye'), s = danger >= 2 ? 2 : danger > 0 ? 1 : 0, dark = P.lit < (e.dataset.d === '1' ? .45 : .32), hunt = hunters.some(h => h.state === 'search' && h.aware > .12), say = s === 2 ? 'Spotted!' : hunt ? 'Searching for you' : s ? 'Something noticed' : dark ? 'Hidden in the dark' : 'In the light'; e.dataset.s = s; e.dataset.d = dark ? 1 : 0; if ($('eyet').textContent !== say) $('eyet').textContent = say; $('lit').firstChild.style.transform = `scaleX(${P.lit})`; $('vig').classList.toggle('dark', dark && !!hunters.length); e.style.visibility = hunters.length || hawk ? 'visible' : 'hidden'; let h = ''; if (mode === 'play') for (const [c, m] of HINTS) if (c()) { h = m(); break; } if (h !== lastHint) $('hint').textContent = lastHint = h; }

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { idMaterial, ids, tiled, tickSurface, surfaces } from './surface.js';
 
-const DIV = 8, EVERY = 3, HOLD = 14, NEAR = 16; // buffer size divider, frames between passes, passes an object stays on after it was last seen, always-drawn distance
+const DIV = 8, EVERY = 3, HOLD = 8, NEAR = 16; // buffer size divider, frames between passes, passes an object stays on after it was last seen, always-drawn distance
 // Coarser versions of a mesh that reuse its points: points that fall in the same small cell become one, and triangles that
 // collapse are dropped. Quick enough to do while playing, and it works on walking people and animals too.
 function coarser(g, cells) {
@@ -65,18 +65,25 @@ export class Visible {
 // units, and moving things on top of that copy every frame.
 export class StillShadows {
   constructor(R) {
-    this.R = R; const clear = R.clear; this.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide }); this.drawn = 0; this.on = true;
+    this.R = R; const clear = R.clear; this.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide }); this.drawn = 0; this.on = true; this.m = new THREE.Matrix4(); this.v = new THREE.Vector3();
     R.clear = (...a) => { const m = this.sun?.shadow.map; const t = m && R.getRenderTarget() === m && this.ok; if (this.still) for (const o of this.still) o.castShadow = !t; if (t) this.copy(m); else clear.apply(R, a); }; // the giant's torch still needs every shadow
   }
-  reset(scene, sun) { this.scene = scene; this.sun = sun; this.ok = false; this.key = null; this.keep?.dispose(); this.keep = null; this.still = null; }
+  reset(scene, sun) { this.scene = scene; this.sun = sun; this.ok = false; this.key = null; this.keep?.dispose(); this.keep = null; this.still = null; this.set = null; this.old = this.next = null; }
   // call after the sun has moved. key changes when the area covered changes.
   update(key) {
     const sun = this.sun, sh = sun.shadow; if (!this.on || !sh.map || key === this.key) return; const R = this.R, S = this.scene; if (!this.keep) this.keep = sh.map.clone();
     if (!this.still) { this.still = []; S.traverse(o => { const m = o.material; if (o.isMesh && o.userData.still && o.castShadow && !m.alphaTest && !m.transparent && m.side === THREE.FrontSide) this.still.push(o); }); }
     sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sh.updateMatrices(sun); const on = new Set(this.still), off = []; S.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && !on.has(o) && o.visible) off.push(o); }); for (const o of off) o.visible = false;
     const keep = [R.getRenderTarget(), R.shadowMap.autoUpdate, R.getClearColor(new THREE.Color()), R.getClearAlpha(), S.background, S.fog, S.matrixWorldAutoUpdate]; R.shadowMap.autoUpdate = false; S.overrideMaterial = this.depth; S.background = null; S.fog = null; R.setClearColor(0xffffff, 1); R.setRenderTarget(this.keep); R.render(S, sh.camera);
-    R.setRenderTarget(keep[0]); R.shadowMap.autoUpdate = keep[1]; R.setClearColor(keep[2], keep[3]); S.overrideMaterial = null; S.background = keep[4]; S.fog = keep[5]; for (const o of off) o.visible = true; this.key = key; this.ok = true; this.drawn++;
+    R.setRenderTarget(keep[0]); R.shadowMap.autoUpdate = keep[1]; R.setClearColor(keep[2], keep[3]); S.overrideMaterial = null; S.background = keep[4]; S.fog = keep[5]; for (const o of off) o.visible = true; this.key = key; this.ok = true; this.drawn++; this.old = null;
   }
-  copy(map) { const gl = this.R.getContext(), p = this.R.properties, a = p.get(this.keep).__webglFramebuffer, b = p.get(map).__webglFramebuffer, w = map.width, h = map.height; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); this.R.state.bindFramebuffer(gl.FRAMEBUFFER, null); this.R.state.bindFramebuffer(gl.FRAMEBUFFER, b); }
+  // Where moving things fall on the map, so only those corners need their still shadows put back.
+  move(all) {
+    if (!this.ok || !this.on) return; const c = this.sun.shadow.camera, W = this.keep.width, m = this.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), k = c.projectionMatrix.elements[0] * W / 2, R = []; const on = this.set ||= new Set(this.still);
+    for (const o of all) { if (on.has(o) || !o.castShadow || !o.visible) continue; if (o.isInstancedMesh || o.isSkinnedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const b = o.boundingSphere || o.geometry.boundingSphere; this.v.copy(b.center).applyMatrix4(o.matrixWorld).applyMatrix4(m); const r = (b.radius * o.matrixWorld.getMaxScaleOnAxis() * 1.5 + 1) * k, x = (this.v.x + 1) * W / 2, y = (this.v.y + 1) * W / 2, q = [Math.max(0, x - r | 0), Math.max(0, y - r | 0), Math.min(W, Math.ceil(x + r)), Math.min(W, Math.ceil(y + r))]; if (q[2] <= q[0] || q[3] <= q[1]) continue;
+      for (let i = 0; i < R.length; i++) { const s = R[i]; if (q[0] < s[2] && q[2] > s[0] && q[1] < s[3] && q[3] > s[1]) { q[0] = Math.min(q[0], s[0]); q[1] = Math.min(q[1], s[1]); q[2] = Math.max(q[2], s[2]); q[3] = Math.max(q[3], s[3]); R.splice(i, 1); i = -1; } } R.push(q); }
+    this.next = R;
+  }
+  copy(map) { const gl = this.R.getContext(), p = this.R.properties, a = p.get(this.keep).__webglFramebuffer, b = p.get(map).__webglFramebuffer, w = map.width, h = map.height; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b); gl.disable(gl.SCISSOR_TEST); for (const [x, y, X, Y] of this.old || [[0, 0, w, h]]) gl.blitFramebuffer(x, y, X, Y, x, y, X, Y, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); this.old = this.next; this.R.state.bindFramebuffer(gl.FRAMEBUFFER, null); this.R.state.bindFramebuffer(gl.FRAMEBUFFER, b); }
 }
 export { tickSurface };

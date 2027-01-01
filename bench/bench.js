@@ -23,7 +23,7 @@ export async function start(shots = false) {
   const hold = (v, i) => { const P = g.P, a = i / 60; P.inv = 9; P.vx = P.vy = P.vz = 0; P.x = v[0] + Math.sin(v[2]) * Math.sin(a * .8) * 1.2; P.z = v[1] + Math.cos(v[2]) * Math.sin(a * .8) * 1.2; P.y = P.camY = v[4] ?? g.W().ground(v[0], v[1], 2, .3); P.yaw = v[2] + (v.still ? 0 : a * .5); P.pitch = v[3]; if (g.S) g.S.hp = 5; if (g.cam.fov < 70) g.cam.fov = 80; };
   for (const name in VIEWS) {
     if (only && !only.includes(name)) continue; const m = R.maps[name] = { views: [] };
-    h.auto = true; h.cb && w.requestAnimationFrame(h.cb); h.cb = null; const a = h.real(); g.go(name, 'default'); await wait(600); while (g.L?.name !== name || g.mode !== 'play') await wait(5); m.load = h.real() - a - 460; h.auto = false; h.now = h.real(); while (shots !== 'only' && g.busy?.()) await wait(20); await wait(120); // textures are packed in the background after a place opens
+    h.auto = true; h.cb && w.requestAnimationFrame(h.cb); h.cb = null; const a = h.real(); g.go(name, 'default'); await wait(600); while (g.L?.name !== name || g.mode !== 'play') await wait(5); m.load = h.real() - a - 460; h.auto = false; h.now = h.real(); while (shots !== 'only' && g.busy?.()) await wait(20); await wait(120); console.info(`bench ${name} ready`); // textures are packed in the background after a place opens
     for (const [k, v] of VIEWS[name].entries()) {
       h.seed(99); for (let i = 0; i < warm; i++) { hold(Object.assign(v.slice(), { still: 1 }), 0); tick(); done(); await wait(0); }
       if (shots) { const c = w.document.getElementById('view'), b = await new Promise(r => { hold(Object.assign(v.slice(), { still: 1 }), 0); tick(0.001); c.toBlob(r, 'image/png'); }); R.shots[name + k] = await new Promise(r => { const d = new FileReader(); d.onload = () => r(d.result); d.readAsDataURL(b); }); window.__shot?.(name + k, R.shots[name + k]); }
@@ -31,7 +31,7 @@ export async function start(shots = false) {
       const T = [], C = []; h.zero(); let up = 0;
       for (let i = 0; i < frames; i++) { hold(v, i); const s = h.real(); tick(); const c = h.real(); done(); const e = h.real(); T.push(e - s); C.push(c - s); await wait(0); if (i % 30 === 29) { $('log').textContent = `${name} ${k + 1}: ${(1000 / (T.slice(-30).reduce((x, y) => x + y) / 30)).toFixed(0)} frames a second`; } }
       const S = T.slice().sort((x, y) => y - x), mean = A => A.reduce((x, y) => x + y, 0) / A.length, pc = p => S[Math.floor(S.length * p)], low = mean(S.slice(0, Math.max(1, Math.round(S.length * .01))));
-      m.views.push({ fps: 1000 / mean(T), low1: 1000 / low, ms: mean(T), p50: pc(.5), p99: pc(.01), worst: S[0], cpu: mean(C), draws: h.n.draws / frames, tris: h.n.tris / frames, uploadKB: h.n.upload / frames / 1024, passes: h.n.passes / frames, programs: h.n.programs });
+      console.info(`bench ${name} ${k + 1} ${mean(T).toFixed(1)} ms`); m.views.push({ fps: 1000 / mean(T), low1: 1000 / low, ms: mean(T), p50: pc(.5), p99: pc(.01), worst: S[0], cpu: mean(C), draws: h.n.draws / frames, tris: h.n.tris / frames, uploadKB: h.n.upload / frames / 1024, passes: h.n.passes / frames, programs: h.n.programs });
     }
     m.mem = { ...h.mem }; m.heap = w.performance.memory?.usedJSHeapSize;
   }

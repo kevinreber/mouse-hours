@@ -31,10 +31,16 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/props.js` | Street, park, subway and burrow objects |
 | `js/car.js` | Cars and taxis |
 | `js/assets.js` | Loads the files in `assets/`, places furniture, and walks the people |
-| `assets/` | Furniture, people and photo surfaces, all public domain (see `assets/CREDITS.md`) |
+| `tools/surfaces/` | Builds the 4K surfaces and compresses them |
+| `bench/` | Speed test that runs any two versions through the same frames (see `bench/README.md`) |
+| `assets/` | Furniture, people and surfaces, all public domain (see `assets/CREDITS.md`) |
 | `js/items.js` | Food, shinies and quest objects |
-| `js/core.js` | Textures, map builder and physics |
-| `js/look.js` | The picture: worn surfaces, light shafts, contact shadows, dust, grain and grading |
+| `js/core.js` | Map builder and physics |
+| `js/surface.js` | The material every wall, floor and road uses: depth, self-shadowing, anti-tiling, fine grain |
+| `js/vt.js` | Streams 4K surfaces: rebuilds only the tiles on screen from their neural files |
+| `js/visible.js` | Finds what can be seen, skips what can't, coarser shapes far away, and kept shadows |
+| `js/pack.js` | Compresses model textures on the graphics card, in the background |
+| `js/look.js` | The picture: quality levels, anti-aliasing, worn models, light shafts, contact shadows, dust, grain and grading |
 | `js/audio.js` | Synthesised sound and music |
 | `js/dread.js` | The heartbeat when Pip is noticed or chased, and the giant's footsteps through walls and floors |
 
@@ -42,7 +48,11 @@ One unit is about 8 cm.
 
 ## The look
 
-The light in each place is set at the bottom of its function in `js/maps.js`: `sun` is the one hard light, `hemi`, `env` and `lamps` fill the shade, and `look` holds exposure (`ex`), how far Pip's eyes adjust in the dark (`dark`), dust in the light (`dust`) and colour strength (`sat`). Settings > Graphics > Low turns off everything in `js/look.js` except the lighting.
+The light in each place is set at the bottom of its function in `js/maps.js`: `sun` is the one hard light, `hemi`, `env` and `lamps` fill the shade, and `look` holds exposure (`ex`), how far Pip's eyes adjust in the dark (`dark`), dust in the light (`dust`) and colour strength (`sat`). The quality levels are in `TIERS` in `js/look.js`. Low turns off everything there except the lighting; Auto starts at High (Medium on phones) and steps down if the game runs slowly.
+
+To add a surface, write it in `tools/surfaces/surf.py`, run `tools/surfaces/build.sh`, and add its name to `LAYERS` in `js/vt.js` and its size and relief to `FAMILY` in `js/surface.js`.
+
+Every surface is a 4096 x 4096 set of colour, normal, roughness, occlusion and height, stored as small feature grids and a tiny neural network (about 1 to 1.7 MB instead of 134 MB). A small visibility buffer records which object and which 128-pixel surface tile each part of the screen needs. The graphics card runs the network for just those tiles and keeps them in a fixed-size pool, so memory doesn't grow with the number of surfaces.
 
 A new furniture model goes in `assets/models/`, in the `NEED` list in `js/assets.js` for each place that uses it, and in `assets/CREDITS.md`. Check that its licence allows use in a public repository.
 
