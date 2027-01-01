@@ -5,7 +5,7 @@ import { MAPS } from './maps.js';
 import { need, loadSurfaces, fetchRest } from './assets.js';
 import { carEnv } from './car.js';
 import { Picture, motes, wear } from './look.js';
-import { rodent } from './critters.js';
+import { rodent, mouseView } from './critters.js';
 import { ITEMS, itemMesh } from './items.js';
 import { TRIBES, STAGES, SIDE, talk, rank } from './story.js';
 import * as friday from './friday.js';
@@ -38,13 +38,7 @@ const applyQual = () => { pic.setLevel(pref.qual === 'low' ? 0 : pref.qual === '
 const P = { x: 0, y: 0, z: 0, r: .36, h: .8, step: .5, grounded: true, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.05, face: 0, stam: 1, inv: 0, coyote: 0, jumpQ: 0, climbing: false, camY: 0, step_t: 0, noise: 0, shake: 0, sneak: false, slip: 0, air: 0 };
 const me = rodent({ back: '#a5846a', belly: '#f1dfc9', ear: 1.12 });
 // what you see of yourself through mouse eyes: whiskers, nose and paws
-const fp = new THREE.Group(); {
-  const pink = wear(new THREE.MeshStandardMaterial({ color: '#b87468', roughness: .55 }), { local: true, bump: .002, freq: 14, amt: .7 }), fur = wear(new THREE.MeshStandardMaterial({ color: '#5f4836', roughness: 1 }), { local: true, bump: .004, freq: 9 });
-  const n = new THREE.Mesh(new THREE.SphereGeometry(.03, 16, 12), pink); n.position.set(0, -.292, -.4); n.scale.set(1.15, .8, 1); const sn = new THREE.Mesh(new THREE.SphereGeometry(.085, 20, 14), fur); sn.position.set(0, -.338, -.34); sn.scale.set(1, .75, 1.1); fp.add(n, sn);
-  const pts = []; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { let q = [s * .06, -.27, -.34]; for (let k = 1; k <= 8; k++) { const f = k / 8, a = [s * (.06 + f * .5), -.27 + f * (i - 1.2) * .085 - f * f * .06, -.34 - f * .06]; pts.push(...q, ...a); q = a; } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); const w = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#fff4e2', transparent: true, opacity: .55, fog: false })); fp.add(w); fp.userData.w = w;
-  fp.userData.paws = [-1, 1].map(s => { const p = new THREE.Group(), arm = new THREE.Mesh(new THREE.CapsuleGeometry(.036, .16, 4, 10), fur), hand = new THREE.Mesh(new THREE.SphereGeometry(.042, 12, 10), pink); arm.rotation.x = 1.1; arm.position.set(0, -.04, .09); hand.scale.set(1, .6, 1.2); p.add(arm, hand); for (let i = -1; i <= 1; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(.0105, .035, 3, 6), pink); f.rotation.x = 1.5; f.position.set(i * .024, -.004, -.05); f.rotation.z = -i * .3; p.add(f); } p.position.set(s * .2, -.36, -.46); p.userData.s = s; fp.add(p); return p; }); fp.traverse(o => o.receiveShadow = !!o.isMesh);
-}
+const fp = mouseView('#a5846a', '#f1dfc9');
 const keys = {}, touch = { x: 0, y: 0, run: false, sneak: false }; let isTouch = matchMedia('(pointer:coarse)').matches;
 
 /* ---------- world state ---------- */

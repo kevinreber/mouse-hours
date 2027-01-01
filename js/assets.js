@@ -11,7 +11,7 @@ const NEED = {
   apartment: ['people/giant', ...['sofa.three-seat', 'chair.dining', 'chair.arm-modern', 'cabinet.wood-modern', 'shelf.display-oak', 'decor.books', 'decor.vase-ceramic', 'decor.vase-brass', 'table.coffee-rect', 'light.pendant-modern', 'plant.floor-tall', 'plant.floor-02', 'plant.table', 'art.frame-landscape', 'art.frame-small'].map(n => 'models/' + n)],
   street: ['people/suit', 'people/jacket', 'models/outdoor.table-set', 'models/planter.box-low', 'models/plant.floor-02'],
   alley: ['models/chair.shell-stacking', 'models/stool.bar-metal', 'models/planter.box-low'],
-  park: [], subway: ['people/suit', 'people/woman'],
+  park: ['people/suit'], subway: ['people/suit', 'people/woman'],
   friday: ['people/jacket'], // extra for 4B on pest control night
   bodega: ['models/stool.bar-metal', 'models/plant.table'],
 };

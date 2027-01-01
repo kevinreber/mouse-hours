@@ -26,7 +26,9 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/maps.js` | The seven places |
 | `js/story.js` | Quests, trades and dialogue |
 | `js/friday.js` | Pest control Friday: Frank, his traps and Nib's rescue |
-| `js/critters.js` | Animals |
+| `js/critters.js` | Animals: their shape, bones and movement |
+| `js/fur.js` | Skin, fur and feathers |
+| `js/props.js` | Street, park, subway and burrow objects |
 | `js/car.js` | Cars and taxis |
 | `js/assets.js` | Loads the files in `assets/`, places furniture, and walks the people |
 | `assets/` | Furniture, people and photo surfaces, all public domain (see `assets/CREDITS.md`) |
