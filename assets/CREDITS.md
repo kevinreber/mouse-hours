@@ -28,21 +28,24 @@ Taken from the CC0 npm package `fitout-assets` 1.2.0, then simplified and packed
 | models/stool.bar-metal.glb | Flo Tasser | https://polyhaven.com/a/metal_stool_03 |
 | models/table.coffee-rect.glb | Amin | https://polyhaven.com/a/modern_coffee_table_01 |
 
-## Surfaces: Poly Haven
+## Surfaces: Poly Haven and ambientCG
 
-Colours adjusted for the game. `asphalt` is generated, and `concrete` is generated on top of a plaster photo.
+Every file in `surfaces/` is a 4096 x 4096 material (colour, normal, roughness, occlusion, height) built by `tools/surfaces`. The scans below are 512 to 2048 pixels wide, so large shapes and colour come from the scan and the finest grain is generated in the same pattern. `asphalt`, `rug`, `card`, `subtile` and `marble` are generated in full.
 
-| File | Author | Source |
+| Surface | Author | Scan |
 |---|---|---|
-| tex/wood.* | Amal Kumar | https://polyhaven.com/a/dark_wooden_planks |
-| tex/grain.* | Dimitrios Savva | https://polyhaven.com/a/oak_wood_planks |
-| tex/tile.* | Charlotte Baglioni | https://polyhaven.com/a/interior_tiles |
-| tex/brick.* | Rob Tuytel | https://polyhaven.com/a/large_red_bricks |
-| tex/plaster.* | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
-| tex/fabric.* | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen |
-| tex/marble.* | Amal Kumar | https://polyhaven.com/a/terrazzo_tiles |
-| tex/rug.* | colormass, Rico Cilliers | https://polyhaven.com/a/poly_wool_herringbone |
-| tex/concrete.* | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
+| wood | Amal Kumar | https://polyhaven.com/a/dark_wooden_planks |
+| grain | Dimitrios Savva | https://polyhaven.com/a/oak_wood_planks |
+| tile | Charlotte Baglioni | https://polyhaven.com/a/interior_tiles |
+| brick | Rob Tuytel | https://polyhaven.com/a/large_red_bricks |
+| plaster, concrete | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
+| fabric | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen |
+| bark | Poly Haven | https://polyhaven.com/a/bark_brown_02 |
+| grass (soil colour) | Poly Haven | https://polyhaven.com/a/forrest_ground_03 |
+| snow | ambientCG | https://ambientcg.com/a/Snow004 |
+| metal | ambientCG | https://ambientcg.com/a/Metal009 |
+
+The last four were taken from the npm package `aframe-enviropacks`. ambientCG's scans are CC0 too (https://docs.ambientcg.com/license/).
 
 ## People: MakeHuman (http://www.makehumancommunity.org)
 

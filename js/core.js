@@ -1,10 +1,10 @@
 // Rendering helpers, procedural textures, the map builder and the physics world.
 // Scale: 1 unit is about 8 cm, so the mouse is roughly 1 unit long and a kitchen counter is 11 units high.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { wear } from './look.js';
-import { surface, prop } from './assets.js';
+import { prop } from './assets.js';
+import { FAMILY, ORDER, surfaces } from './surface.js';
 export { THREE, RoundedBoxGeometry };
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,64 +22,21 @@ export function canvasTex(w, h, draw, repeat = true) {
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-const speckle = (g, w, h, n, cols, a = .12, s = 2) => {
-  const r = rng(7); g.globalAlpha = a;
-  for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const z = 1 + r() * s; g.fillRect(r() * w, r() * h, z, z); }
-  g.globalAlpha = 1;
-};
 const TEX = {
-  subtile: g => { // white station / backsplash tile
-    g.fillStyle = '#b8b3a6'; g.fillRect(0, 0, 512, 512); const r = rng(4);
-    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const v = 224 + r() * 22 | 0; g.fillStyle = `rgb(${v},${v - 4},${v - 14})`; g.fillRect(i * 128 + (j % 2) * 64 + 3, j * 64 + 3, 122, 58); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(i * 128 + (j % 2) * 64 + 8, j * 64 + 8, 112, 7); }
-    speckle(g, 512, 512, 500, ['#5a4a30'], .12, 3);
-  },
-  grass: g => {
-    g.fillStyle = '#3f5130'; g.fillRect(0, 0, 512, 512); const r = rng(8);
-    for (let i = 0; i < 5200; i++) { g.strokeStyle = ['#55703a', '#2d3d22', '#6b7d45', '#4a5f33', '#8b8a55'][i % 5]; g.globalAlpha = .55; g.lineWidth = 1.4; const x = r() * 512, y = r() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 10 - 5, y - 5 - r() * 9); g.stroke(); }
-    g.globalAlpha = 1;
-  },
-  snow: g => { g.fillStyle = '#bcc7da'; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 2400, ['#dfe6f2', '#9fadc6'], .35, 4); },
-  card: g => { g.fillStyle = '#b98a58'; g.fillRect(0, 0, 256, 256); g.globalAlpha = .1; g.fillStyle = '#5c3a1a'; for (let i = 0; i < 256; i += 8) g.fillRect(i, 0, 3, 256); g.globalAlpha = 1; speckle(g, 256, 256, 700, ['#6b4523', '#e0b888'], .16, 3); },
-  bark: g => { g.fillStyle = '#55402f'; g.fillRect(0, 0, 512, 512); const r = rng(6); for (let i = 0; i < 420; i++) { g.fillStyle = i % 2 ? 'rgba(24,14,8,.5)' : 'rgba(140,112,84,.3)'; const x = r() * 512, y = r() * 512; g.fillRect(x, y, 3 + r() * 6, 30 + r() * 80); } },
   pack: g => { // 32 made-up grocery labels, 8 across
     const r = rng(23), N = ['OATIES', 'SUDS', 'BEANS', 'CRISPS', 'TOMATO', 'NOODLE', 'COFFEE', 'KIBBLE', 'RICE', 'SOUP', 'COCOA', 'CRACKERS', 'TUNA', 'FLAKES', 'PICKLES', 'BLEACH'], C = [['#8c2a1e', '#f0e2c0'], ['#d9b14a', '#5a2415'], ['#27506a', '#f2ead6'], ['#e4dcc8', '#7a2a20'], ['#3f5c34', '#f0e0a8'], ['#b5602a', '#fff2d8'], ['#4a3550', '#e8cf8a'], ['#d8d4cc', '#24426a']];
     for (let i = 0; i < 32; i++) { const x = i % 8 * 64, y = (i >> 3) * 128, [a, b] = C[(i * 5 + (i >> 3)) % 8]; g.fillStyle = a; g.fillRect(x, y, 64, 128); g.fillStyle = b; i % 3 === 0 ? g.fillRect(x, y + 26, 64, 30) : i % 3 === 1 ? (g.beginPath(), g.ellipse(x + 32, y + 42, 28, 20, 0, 0, 7), g.fill()) : g.fillRect(x + 4, y + 20, 56, 44); g.fillStyle = a; g.font = '800 13px sans-serif'; g.textAlign = 'center'; g.fillText(N[i % 16], x + 32, y + 46, 50); g.fillStyle = b; g.beginPath(); g.ellipse(x + 32, y + 90, 17, 13, 0, 0, 7); g.fill(); g.fillStyle = ['#c8872e', '#a8352a', '#6f8a3a', '#7a4a24'][i % 4]; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(x + 22 + r() * 20, y + 84 + r() * 12, 4, 0, 7); g.fill(); } g.fillStyle = b; g.globalAlpha = .7; g.fillRect(x + 6, y + 112, 52, 2); g.fillRect(x + 6, y + 117, 36, 2); g.globalAlpha = 1; }
   },
-  rug: g => { // knotted wool: small medallions on a worn red ground
-    g.fillStyle = '#5e211f'; g.fillRect(0, 0, 512, 512); const r = rng(6), dia = (x, y, q, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + q, y); g.lineTo(x, y + q); g.lineTo(x - q, y); g.fill(); };
-    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const x = i * 128, y = j * 128; dia(x, y, 54, '#1c2b38'); dia(x, y, 46, '#8d7146'); dia(x, y, 40, '#5e211f'); dia(x, y, 26, '#1c2b38'); dia(x, y, 14, '#a08a60'); dia(x + 64, y + 64, 44, '#33201c'); dia(x + 64, y + 64, 37, '#7d3a2c'); dia(x + 64, y + 64, 20, '#8d7146'); dia(x + 64, y + 64, 10, '#1c2b38'); }
-    for (let y = 0; y < 512; y += 3) for (let x = 0; x < 512; x += 3) { g.fillStyle = r() < .5 ? '#000' : '#e8d4b0'; g.globalAlpha = r() * .2; g.fillRect(x, y, 3, 3); } g.globalAlpha = 1;
-  },
 };
 // family: [texture, world units per tile, roughness, metalness, extra]
-const FAM = {
-  matte: [0, 1, .9, 0], gloss: [0, 1, .22, .05], satin: [0, 1, .5, .05], metal: [0, 1, .38, .75],
-  wood: ['wood', 14, .8, 0], grain: ['grain', 12, .8, 0], tile: ['tile', 14, .8, 0], subtile: ['subtile', 12, .25, 0],
-  brick: ['brick', 12.5, 1, 0], concrete: ['concrete', 24, 1, 0], asphalt: ['asphalt', 13, 1, 0], grass: ['grass', 18, 1, 0],
-  snow: ['snow', 20, .9, 0], plaster: ['plaster', 25, 1, 0], fabric: ['fabric', 5, 1, 0], marble: ['marble', 10, .4, 0],
-  card: ['card', 6, .95, 0], bark: ['bark', 14, 1, 0], pack: ['pack', 1, .5, 0], rug: ['rug', 16, 1, 0],
-};
-// how dirty and how rough to the touch each family is; see wear() in look.js
-const WEAR = {
-  gloss: { amt: .45, bump: .004 }, satin: { amt: .8, bump: .01 }, metal: { amt: .7, bump: .006 }, wood: { amt: .7, bump: .008 }, grain: { amt: .7, bump: .01 }, tile: { amt: .7, bump: .006 }, subtile: { bump: .025 },
-  brick: { amt: .75, bump: .03 }, concrete: { amt: .8, bump: .02 }, asphalt: { amt: .8, bump: .02 }, grass: { bump: .12 }, snow: { amt: .5, bump: .06 }, plaster: { amt: .7, bump: .014 }, fabric: { amt: .7, bump: .006 }, marble: { amt: .5, bump: .004 }, card: { bump: .03 }, pack: { amt: .5, bump: .003 }, bark: { bump: .16 }, rug: { bump: .03 },
-};
-// families that use a photographed surface; the rest are drawn above
-const PHOTO = { wood: 1, grain: 1, tile: 1, brick: 1, concrete: 1, asphalt: 1, plaster: 1, fabric: 1, marble: 1 };
-const texCache = {}, matCache = {};
+const matCache = {};
 export function mat(fam) {
   if (matCache[fam]) return matCache[fam];
   let m;
   if (fam === 'glow') m = new THREE.MeshBasicMaterial({ vertexColors: true });
   else if (fam === 'pane') m = new THREE.MeshStandardMaterial({ color: '#05070a', roughness: .12, emissive: '#fff', emissiveIntensity: .8, emissiveMap: paneTex() }); // windows, see facade() in maps.js
   else if (fam === 'glass') m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .28, roughness: .08, metalness: .1, depthWrite: false });
-  else {
-    const [t, , r, me] = FAM[fam];
-    m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: me });
-    const ph = surface(fam); if (ph?.n) { m.normalMap = ph.n; m.normalScale.setScalar(fam === 'brick' ? 1.3 : 1); if (fam === 'rug') m.normalScale.setScalar(1.6); }
-    if (PHOTO[fam]) { m.map = ph?.d || null; if (ph?.r) m.roughnessMap = ph.r; } else if (t) m.map = texCache[t] ||= canvasTex(t === 'card' ? 256 : 512, t === 'card' ? 256 : 512, TEX[t]);
-  }
-  if (FAM[fam]) wear(m, WEAR[fam] || {});
+  else m = wear(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, map: canvasTex(512, 512, TEX.pack) }), { amt: .5, bump: .003 }); // printed packets
   return matCache[fam] = m;
 }
 const glowTex = canvasTex(128, 128, g => { const a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(.25, 'rgba(255,255,255,.42)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); }, false);
@@ -200,9 +157,9 @@ export class Builder {
     const [fam, col] = spec.split(':');
     g = g.index ? g.toNonIndexed() : g;
     const n = g.attributes.position.count, P = g.attributes.position, N = g.attributes.normal;
-    const f = FAM[fam], uv = new Float32Array(n * 2);
-    if (f && f[0] && !o.ownUV) {
-      const s = o.uv || f[1], still = !o.rx && !o.ry && !o.rz && !o.s, ox = still ? x : x * .37, oy = still ? y : y * .37, oz = still ? z : z * .37, L = fam === 'grain' ? o.long ?? -1 : -1;
+    const f = FAMILY[fam], uv = new Float32Array(n * 2);
+    if (f && !o.ownUV) {
+      const s = o.uv || f.size, still = !o.rx && !o.ry && !o.rz && !o.s, ox = still ? x : x * .37, oy = still ? y : y * .37, oz = still ? z : z * .37, L = fam === 'grain' ? o.long ?? -1 : -1;
       for (let i = 0; i < n; i++) { // each triangle is projected along its main axis; planks run their grain lengthways
         const k = i - i % 3, ax = Math.abs(N.getX(k)), ay = Math.abs(N.getY(k)), az = Math.abs(N.getZ(k)), px = P.getX(i) + ox, py = P.getY(i) + oy, pz = P.getZ(i) + oz;
         let a, b, vert; if (ay >= ax && ay >= az) { a = px; b = pz; vert = 2; } else if (ax > az) { a = pz; b = py; vert = 1; } else { a = px; b = py; vert = 1; }
@@ -271,11 +228,36 @@ export class Builder {
     if (h) { const s = halo(color, h); s.position.set(x, y, z); this.scene.add(s); l.userData.halo = s; } return l;
   }
   halo(color, x, y, z, size, o) { const s = halo(color, size, o); s.position.set(x, y, z); this.scene.add(s); return s; }
+  // Joins everything still into blocks of the map, so a block that can't be seen costs nothing. Every surface shares one material.
   finish() {
+    const cells = {}, one = new THREE.Vector3(); this.fams = new Set();
     for (const k in this.buckets) {
-      const [fam, n] = k.split('|'), m = new THREE.Mesh(mergeGeometries(this.buckets[k]), mat(fam));
-      m.castShadow = !n; m.receiveShadow = fam !== 'glow'; m.matrixAutoUpdate = false; this.scene.add(m);
+      const [fam, n] = k.split('|'), L = ORDER.indexOf(fam); this.fams.add(fam);
+      for (const g of this.buckets[k]) {
+        g.computeBoundingBox(); const b = g.boundingBox, big = b.getSize(one).length() > BLOCK * 2, c = b.getCenter(one), id = [big ? 'big' : Math.floor(c.x / BLOCK) + ',' + Math.floor(c.z / BLOCK), L < 0 ? fam : 'surface', n || ''].join('|'); (cells[id] ||= []).push([g, L]);
+      }
+    }
+    for (const k in cells) {
+      const [, fam, n] = k.split('|'), m = new THREE.Mesh(packed(cells[k], fam === 'surface'), fam === 'surface' ? surfaces.material : mat(fam));
+      m.castShadow = !n; m.receiveShadow = fam !== 'glow'; m.matrixAutoUpdate = false; m.userData.still = true; this.scene.add(m);
     }
     this.buckets = {};
   }
+}
+const BLOCK = 26;
+// Packs pieces into one geometry: shared corners are stored once, and colour, normal and surface take 4 bytes each.
+function packed(list, surf) {
+  let n = 0; for (const [g] of list) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Int8Array(n * 4), T = new Float32Array(n * 2), C = new Uint8Array(n * 4), I = new Uint32Array(n), f = new Float32Array(8), fi = new Int32Array(f.buffer), size = 1 << Math.ceil(Math.log2(n * 2)), H = new Int32Array(size).fill(-1); let v = 0, i = 0;
+  const q = x => Math.round(Math.sqrt(Math.min(1, Math.max(0, x))) * 255);
+  for (const [g, L] of list) { const p = g.attributes.position.array, u = g.attributes.normal.array, t = g.attributes.uv.array, c = g.attributes.color.array, r = q(c[0]), gr = q(c[1]), b = q(c[2]);
+    for (let j = 0, e = p.length / 3; j < e; j++) {
+      const a = j * 3, nx = Math.round(u[a] * 127), ny = Math.round(u[a + 1] * 127), nz = Math.round(u[a + 2] * 127); f[0] = p[a]; f[1] = p[a + 1]; f[2] = p[a + 2]; f[3] = t[j * 2]; f[4] = t[j * 2 + 1];
+      let h = fi[0] * 73856093 ^ fi[1] * 19349663 ^ fi[2] * 83492791 ^ fi[3] * 50331653 ^ fi[4] * 25165843 ^ nx * 7919 ^ ny * 104729 ^ nz * 1299709 ^ r * 31 ^ L; h = (h ^ h >>> 15) & size - 1; let w;
+      while ((w = H[h]) >= 0 && !(P[w * 3] === f[0] && P[w * 3 + 1] === f[1] && P[w * 3 + 2] === f[2] && T[w * 2] === f[3] && T[w * 2 + 1] === f[4] && N[w * 4] === nx && N[w * 4 + 1] === ny && N[w * 4 + 2] === nz && C[w * 4] === r && C[w * 4 + 1] === gr && C[w * 4 + 2] === b && C[w * 4 + 3] === (L & 255))) h = h + 1 & size - 1;
+      if (w < 0) { w = H[h] = v++; P.set(f.subarray(0, 3), w * 3); T[w * 2] = f[3]; T[w * 2 + 1] = f[4]; N[w * 4] = nx; N[w * 4 + 1] = ny; N[w * 4 + 2] = nz; C[w * 4] = r; C[w * 4 + 1] = gr; C[w * 4 + 2] = b; C[w * 4 + 3] = L; } I[i++] = w; }
+    g.dispose(); }
+  const o = new THREE.BufferGeometry(), A = (a, k, norm) => new THREE.BufferAttribute(a, k, norm); o.setAttribute('position', A(P.slice(0, v * 3), 3)); o.setAttribute('normal', A(N.slice(0, v * 4), 4, true)); o.setIndex(A(v < 65536 ? new Uint16Array(I) : I, 1));
+  if (surf) { o.setAttribute('tuv', A(T.slice(0, v * 2), 2)); o.setAttribute('tint', A(C.slice(0, v * 4), 4, true)); }
+  else { o.setAttribute('uv', A(T.slice(0, v * 2), 2)); const c = new Uint8Array(v * 4); for (let k = 0; k < v; k++) { for (let j = 0; j < 3; j++) { const x = C[k * 4 + j] / 255; c[k * 4 + j] = Math.round(x * x * 255); } c[k * 4 + 3] = 255; } o.setAttribute('color', A(c, 4, true)); }
+  o.computeBoundingSphere(); return o;
 }
