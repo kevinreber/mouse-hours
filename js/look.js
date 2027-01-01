@@ -105,15 +105,17 @@ export class Picture {
       vec3 enc(vec3 c){ c *= ex; c /= 1. + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(.25, .5, .25)), dot(c, vec3(.5, 0., -.5)), dot(c, vec3(-.25, .5, -.25))); }
       vec3 dec(vec3 c){ c = vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); c = max(c, 0.); return c / max(1. - max(c.r, max(c.g, c.b)), .004) / ex; }
       void main(){
-        vec2 p = (vUv + jit) * lo - .5, b = floor(p + .5), best = vec2(0.); vec3 m = vec3(0.), m2 = m, sum = m; float W = 0., near = 1., conf = 0.;
-        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 q = clamp(ivec2(b) + ivec2(x, y), ivec2(0), ivec2(lo) - 1); vec3 c = enc(texelFetch(tC, q, 0).rgb); float d = texelFetch(tD, q, 0).x; vec2 o = b + vec2(x, y) - p; float r = dot(o, o), w = exp(-2.9 * r); m += c; m2 += c * c; sum += c * w; W += w; conf = max(conf, w); if (d < near) { near = d; best = vec2(q); } }
-        vec3 cur = sum / W; m /= 9.; vec3 sd = sqrt(max(m2 / 9. - m * m, 0.)); float z = nf.x * nf.y / (nf.y - near * (nf.y - nf.x));
-        vec2 was = vUv; if (z > .62) { vec4 c = re * vec4(vUv * 2. - 1., near * 2. - 1., 1.); was = c.xy / c.w * .5 + .5; } // nearer than that are Pip's own whiskers and paws, which move with the view
-        if (fresh > .5 || was.x < 0. || was.y < 0. || was.x > 1. || was.y > 1.) { gl_FragColor = vec4(cur, 1.); return; }
+        vec2 p = (vUv + jit) * lo - .5, b = floor(p + .5), best = vec2(0.); vec3 m = vec3(0.), m2 = m, sum = m; float W = 0., near = 1., far = 0., conf = 0.;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 q = clamp(ivec2(b) + ivec2(x, y), ivec2(0), ivec2(lo) - 1); vec3 c = enc(texelFetch(tC, q, 0).rgb); float d = texelFetch(tD, q, 0).x; vec2 o = b + vec2(x, y) - p; float r = dot(o, o), w = exp(-2.9 * r); m += c; m2 += c * c; sum += c * w; W += w; conf = max(conf, w); far = max(far, d); if (d < near) { near = d; best = vec2(q); } }
+        vec3 cur = sum / W; m /= 9.; vec3 sd = sqrt(max(m2 / 9. - m * m, 0.)); float z = nf.x * nf.y / (nf.y - near * (nf.y - nf.x)), zf = nf.x * nf.y / (nf.y - far * (nf.y - nf.x)), k0 = 1.;
+        vec2 was = vUv; if (z > .62) { vec4 c = re * vec4(vUv * 2. - 1., near * 2. - 1., 1.); was = c.xy / c.w * .5 + .5; k0 = c.w; } // nearer than that are Pip's own whiskers and paws, which move with the view
+        if (fresh > .5 || was.x < 0. || was.y < 0. || was.x > 1. || was.y > 1.) { gl_FragColor = vec4(cur, z); return; }
         vec2 h = was * hi, i = floor(h - .5) + .5, f = h - i, w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f), w12 = w1 + w2, t0 = (i - 1.) / hi, t3 = (i + 2.) / hi, t12 = (i + w2 / w12) / hi; // five-read cubic, so the old picture doesn't blur as it moves
         vec3 old = textureLod(tH, vec2(t12.x, t0.y), 0.).rgb * w12.x * w0.y + textureLod(tH, vec2(t0.x, t12.y), 0.).rgb * w0.x * w12.y + textureLod(tH, t12, 0.).rgb * w12.x * w12.y + textureLod(tH, vec2(t3.x, t12.y), 0.).rgb * w3.x * w12.y + textureLod(tH, vec2(t12.x, t3.y), 0.).rgb * w12.x * w3.y; old /= w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
         float move = length((was - vUv) * hi); vec3 e = sd * mix(1.6, 1., clamp(move * .2, 0., 1.)) + .0015, v = old - m; float k = max(max(abs(v.x / e.x), abs(v.y / e.y)), abs(v.z / e.z)); vec3 kept = k > 1. ? m + v / k : old;
-        float a = mix(.035, .11, conf) * mix(1., 1.7, clamp(move * .1, 0., 1.)); a = max(a, clamp((k - 2.) * .05, 0., .25)); gl_FragColor = vec4(mix(kept, cur, a), 1.);
+        float a = mix(.035, .11, conf) * mix(1., 1.7, clamp(move * .1, 0., 1.)); a = max(a, clamp((k - 2.) * .05, 0., .25)); 
+        float had = texelFetch(tH, ivec2(was * hi), 0).a; if (had < z * k0 * .93 - .05 || had > zf * k0 * 1.07 + .05) { a = max(a, .65); cur = mix(cur, m, .4); } // something else was here a moment ago: a walker or a taxi has moved
+        gl_FragColor = vec4(mix(kept, cur, a), z);
       }`);
     this.mBright = pass({ tC: U(null), px: U(new THREE.Vector2()), ex: U(1) }, DEC + `uniform sampler2D tC; uniform vec2 px;
       void main(){ vec3 c = vec3(0.); for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) c += min(open(textureLod(tC, vUv + vec2(i, j) * px, 0.).rgb) * ex, 12.); c *= .25;

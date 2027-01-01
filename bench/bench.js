@@ -14,7 +14,7 @@ export async function start(shots = false) {
   f.srcdoc = html.replace('<head>', `<head><base href="${base}"><script>${hook}\nObject.defineProperty(window,'devicePixelRatio',{get:()=>${px}});<\/script>`);
   await new Promise(r => { const k = setInterval(() => { if (f.contentWindow.__ready) { clearInterval(k); r(); } }, 5); });
   const ready = performance.now() - t0, w = f.contentWindow, h = w.__hook, g = w.__game, R = { root, when: new Date().toISOString(), ua: navigator.userAgent, size: [W, H, px], qual, frames, ready, maps: {}, shots: {} };
-  const res = () => w.performance.getEntriesByType('resource').reduce((n, e) => n + (e.decodedBodySize || e.encodedBodySize || 0), 0); R.readyBytes = res();
+  const res = () => { const s = {}; for (const e of w.performance.getEntriesByType('resource')) s[e.name] = Math.max(s[e.name] || 0, e.decodedBodySize || e.encodedBodySize || 0); return Object.values(s).reduce((x, y) => x + y, 0); }; R.readyBytes = res();
   const gl = h.gl, ext = gl.getExtension('WEBGL_debug_renderer_info'); R.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   const q = w.document.getElementById('qual'); q.value = qual; q.onchange({ target: q }); g.test();
   w.document.getElementById('play').click(); while (g.mode !== 'play') await wait(20);
