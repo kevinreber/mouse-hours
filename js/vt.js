@@ -39,6 +39,10 @@ function pack(j) {
   block(j.w1, 24, H); block(j.w2, H, H); block(j.w3, H, 8); out.set(j.b1, 512 * 4); out.set(j.b3, 520 * 4); return { W: out, b2: new Float32Array(j.b2) };
 }
 
+// decoded away from the game's own thread, so sending a grid to the card never stops a frame
+const picture = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.needsUpdate = true; return t; };
+const drop = t => { t.dispose(); t.image.close(); };
+
 export class Surfaces {
   constructor(R) {
     this.R = R; this.few = R.capabilities.maxFragmentUniforms < 640; this.base = {}; this.fine = {}; this.pages = new Map(); this.want = new Map(); this.wait = {}; this.tick = 0; this.made = 0; this.on = true; this.fineOn = true; this.active = new Set();
@@ -58,7 +62,7 @@ export class Surfaces {
     for (let y = side - 1; y >= 0; y--) for (let x = side - 1; x >= 0; x--) this.free.push([x, y]); const u = this.uniforms; u.tPoolA.value = P.textures[0]; u.tPoolN.value = P.textures[1]; u.uPool.value = side * SLOT; u.uFine.value = 1;
   }
   async file(name) { // the grids as a picture, the network as JSON
-    const [t, j] = await Promise.all([new THREE.TextureLoader().loadAsync(DIR + name + '.webp'), fetch(DIR + name + '.json').then(r => r.json())]); t.flipY = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.premultiplyAlpha = false; return { t, n: j.n, grid: j.grid, ...pack(j) };
+    const [t, j] = await Promise.all([picture(DIR + name + '.webp'), fetch(DIR + name + '.json').then(r => r.json())]); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return { t, n: j.n, grid: j.grid, ...pack(j) };
   }
   use(s) { const u = this.m.uniforms; u.tL.value = s.t; if (this.few) { this.tW.image.data.set(s.W); this.tW.needsUpdate = true; } else u.W.value = s.W; u.BIAS2.value = s.b2; u.n.value = s.n / s.grid; u.grid.value = s.grid; }
   draw(target, layer = 0) { const R = this.R, old = R.getRenderTarget(), ac = R.autoClear; R.autoClear = false; this.quad.material = this.m; R.setRenderTarget(target, layer); R.render(this.qs, this.qc); R.setRenderTarget(old); R.autoClear = ac; }
@@ -76,8 +80,8 @@ export class Surfaces {
     this.m1 ||= Object.assign(this.m.clone(), { uniforms: u, fragmentShader: this.m.fragmentShader.replace('layout(location = 1) out vec4 o1;', 'vec4 o1;') }); const m = this.m; this.m = this.m1; this.tall.texture.generateMipmaps = !this.low.length; this.draw(this.tall, LAYERS.indexOf(n)); this.m = m;
   }
   // Which surfaces this place uses: their full-size grids load in the background and the others' are let go.
-  enter(names) { this.active = new Set(names); for (const n in this.fine) if (!this.active.has(n) && this.fine[n].t) { this.fine[n].t.dispose(); this.fine[n].W = null; delete this.fine[n]; } }
-  wantFine(n) { if (!this.fineOn || this.fine[n] || !this.active.has(n)) return; const f = this.fine[n] = {}; this.file(n + '.4k').then(s => { if (this.fine[n] === f) Object.assign(f, s); else s.t.dispose(); }).catch(() => { }); }
+  enter(names) { this.active = new Set(names); for (const n in this.fine) if (!this.active.has(n) && this.fine[n].t) { drop(this.fine[n].t); this.fine[n].W = null; delete this.fine[n]; } }
+  wantFine(n) { if (!this.fineOn || this.fine[n] || !this.active.has(n)) return; const f = this.fine[n] = {}; this.file(n + '.4k').then(s => { if (this.fine[n] === f) Object.assign(f, s); else drop(s.t); }).catch(() => { }); }
   // one request per visible tile, from the visibility buffer: layer, size level, column, row, how many pixels asked
   ask(req) { this.want = req; }
   update(budget = 6) {

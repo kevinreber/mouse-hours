@@ -28,10 +28,10 @@ export async function start(shots = false) {
       h.seed(99); for (let i = 0; i < warm; i++) { hold(Object.assign(v.slice(), { still: 1 }), 0); tick(); done(); await wait(0); }
       if (shots) { const c = w.document.getElementById('view'), b = await new Promise(r => { hold(Object.assign(v.slice(), { still: 1 }), 0); tick(0.001); c.toBlob(r, 'image/png'); }); R.shots[name + k] = await new Promise(r => { const d = new FileReader(); d.onload = () => r(d.result); d.readAsDataURL(b); }); window.__shot?.(name + k, R.shots[name + k]); }
       if (shots === 'only') continue;
-      const T = [], C = []; h.zero(); let up = 0;
-      for (let i = 0; i < frames; i++) { hold(v, i); const s = h.real(); tick(); const c = h.real(); done(); const e = h.real(); T.push(e - s); C.push(c - s); await wait(0); if (i % 30 === 29) { $('log').textContent = `${name} ${k + 1}: ${(1000 / (T.slice(-30).reduce((x, y) => x + y) / 30)).toFixed(0)} frames a second`; } }
+      const T = [], C = [], slow = []; h.zero(); let n0 = { ...h.n }; let up = 0;
+      for (let i = 0; i < frames; i++) { hold(v, i); const s = h.real(); tick(); const c = h.real(); done(); const e = h.real(); T.push(e - s); C.push(c - s); if (e - s > 20 && slow.length < 12) { const s1 = g.stats?.(); slow.push({ i, ms: +(e - s).toFixed(1), cpu: +(c - s).toFixed(1), programs: h.n.programs - n0.programs, uploadKB: (h.n.upload - n0.upload) / 1024 | 0, tiles: s1?.tiles?.rebuilt, coarse: s1?.coarse, shadows: s1?.stillShadows }); } n0 = { ...h.n }; await wait(0); if (i % 30 === 29) { $('log').textContent = `${name} ${k + 1}: ${(1000 / (T.slice(-30).reduce((x, y) => x + y) / 30)).toFixed(0)} frames a second`; } }
       const S = T.slice().sort((x, y) => y - x), mean = A => A.reduce((x, y) => x + y, 0) / A.length, pc = p => S[Math.floor(S.length * p)], low = mean(S.slice(0, Math.max(1, Math.round(S.length * .01))));
-      console.info(`bench ${name} ${k + 1} ${mean(T).toFixed(1)} ms`); m.views.push({ fps: 1000 / mean(T), low1: 1000 / low, ms: mean(T), p50: pc(.5), p99: pc(.01), worst: S[0], cpu: mean(C), draws: h.n.draws / frames, tris: h.n.tris / frames, uploadKB: h.n.upload / frames / 1024, passes: h.n.passes / frames, programs: h.n.programs });
+      console.info(`bench ${name} ${k + 1} ${mean(T).toFixed(1)} ms`); m.views.push({ fps: 1000 / mean(T), low1: 1000 / low, ms: mean(T), p50: pc(.5), p99: pc(.01), worst: S[0], cpu: mean(C), draws: h.n.draws / frames, tris: h.n.tris / frames, uploadKB: h.n.upload / frames / 1024, passes: h.n.passes / frames, programs: h.n.programs, slow });
     }
     m.mem = { ...h.mem }; w.gc?.(); await wait(50); m.heap = w.performance.memory?.usedJSHeapSize;
   }

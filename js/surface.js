@@ -45,6 +45,7 @@ const VERT = 'attribute vec2 tuv; attribute vec4 tint; varying vec2 vTuv; varyin
 const COMMON = `
 varying vec2 vTuv; flat varying float vFam; uniform vec4 uFamA[${ORDER.length}], uFamB[${ORDER.length}]; uniform float uFrame, uJit, uScale;
 float ign(vec2 p, float k){ p += 5.588238 * k; return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+vec3 unit(vec3 v){ float m = max(abs(v.x), max(abs(v.y), abs(v.z))); return m > 1e-18 && m < 1e18 ? normalize(v / m) : vec3(0.); } // normalize() without the cases that give no number
 vec2 h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 // Breaks up repeats. Loose materials: each point belongs to one of three overlapping patches, picked at random in
 // proportion to how close it is, and every patch shows a different part of the scan. Rows: every row starts elsewhere.
@@ -75,7 +76,7 @@ const MAP = `
   sN = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.); vec3 P = -vViewPosition, dpx = dFdx(P), dpy = dFdy(P), micro = vec3(0.); float pix = max(length(dpx), length(dpy)) / uScale;
   float fr = uFrame, j0 = uJit > .5 ? ign(gl_FragCoord.xy, fr) : .5, j1 = uJit > .5 ? ign(gl_FragCoord.yx + 31., fr) : .5, j2 = uJit > .5 ? ign(gl_FragCoord.xy + 71., fr) : .5; sNoise = j0;
   if (sFam < ${LAYERS.length}.) {
-    vec2 uv = vTuv, dx = dFdx(uv), dy = dFdy(uv); vec3 px = cross(dpy, sN), py = cross(sN, dpx); float det = dot(dpx, px); det = abs(det) < 1e-12 ? 1e-12 : det; sGu = (px * dx.x + py * dy.x) / det; sGv = (px * dx.y + py * dy.y) / det; dx /= uScale; dy /= uScale;
+    vec2 uv = vTuv, dx = dFdx(uv), dy = dFdy(uv); vec3 px = cross(dpy, sN), py = cross(sN, dpx); float det = dot(dpx, px); det = abs(det) < 1e-12 ? 1e12 : det; /* seen exactly edge-on: no slope */ sGu = (px * dx.x + py * dy.x) / det; sGv = (px * dx.y + py * dy.y) / det; dx /= uScale; dy /= uScale;
     #if DETAIL > 0
     uv += scatter(uv, fb, j2);
     #endif
@@ -83,14 +84,14 @@ const MAP = `
     sD = fa.y * (1. - smoothstep(.12, .5, pix / max(fa.y, 1e-4))); // relief thinner than a couple of pixels isn't worth tracing
     sLod = max(0., log2(max(min(length(dx), length(dy)) * 1024., max(length(dx), length(dy)) * 200.)));
     if (sD > .0005) {
-      vec3 v = normalize(vViewPosition); float nv = max(dot(sN, v), .16), n = ceil(uSteps * mix(1.5, .6, nv)), t = 0., h = -.4, ph = -.4, pt = 0.; vec2 off = -vec2(dot(sGu, v), dot(sGv, v)) * sD / nv;
+      vec3 v = normalize(vViewPosition); float nv = max(dot(sN, v), .16), n = ceil(uSteps * mix(1.5, .6, nv)), t = 0., h = -.4, ph = -.4, pt = 0.; vec2 off = clamp(-vec2(dot(sGu, v), dot(sGv, v)) * sD / nv, -1., 1.);
       for (float i = 0.; i < n; i++) { pt = t; ph = h; t = (i + j0) / n; h = tall(uv + off * t) - (1. - t); if (h >= 0.) break; }
       if (h < 0.) { pt = t; ph = h; t = 1.; h = tall(uv + off); } t = mix(pt, t, clamp(-ph / max(h - ph, 1e-4), 0., 1.)); uv += off * t; sH = tall(uv);
     }
     sUv = uv;
     #endif
     vtSample(sFam, uv, dx, dy, vec2(j1, j0), texA, texN); sAO = 1. - .6 * (1. - texN.a);
-    vec2 s = texN.rg * 2. - 1.; micro = normalize(sGu + 1e-9) * s.x + normalize(sGv + 1e-9) * s.y;
+    vec2 s = texN.rg * 2. - 1.; micro = unit(sGu) * s.x + unit(sGv) * s.y;
   }
   diffuseColor.rgb *= texA.rgb * vTint; float wBig = .5, wMid = .5, wFine = .5;
   #if DETAIL > 0
@@ -121,13 +122,13 @@ export function makeSurfaces(R) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fa.w;')
       .replace('#include <normal_fragment_maps>', `normal = normalize(normal * sqrt(max(1. - min(dot(micro, micro), .96), .04)) + micro);
         { vec3 u = dFdx(normal), v = dFdy(normal); roughnessFactor = sqrt(clamp(roughnessFactor * roughnessFactor + min((dot(u, u) + dot(v, v)) * .25, .12), 0., 1.)); } // grain too fine to see widens the highlight instead of sparkling`)
-      .replace('#include <lights_fragment_begin>', () => LIGHTS).replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= sAO; reflectedLight.indirectSpecular *= mix(.25, 1., smoothstep(-.9, .1, (vec4(normal, 0.) * viewMatrix).y)) * clamp(pow(dot(normal, normalize(vViewPosition)) + sAO, 2.) - 1. + sAO, 0., 1.);');
+      .replace('#include <lights_fragment_begin>', () => LIGHTS).replace('#include <aomap_fragment>', 'float seen = max(dot(normal, normalize(vViewPosition)) + sAO, 0.); reflectedLight.indirectDiffuse *= sAO; reflectedLight.indirectSpecular *= mix(.25, 1., smoothstep(-.9, .1, (vec4(normal, 0.) * viewMatrix).y)) * clamp(seen * seen - 1. + sAO, 0., 1.);');
   };
   m.customProgramCacheKey = () => 'surface' + m.defines.DETAIL; m.userData.shared = true; mats.push(m); surfaces.material = m; return surfaces;
 }
 
 // Depth of the big surfaces first, so the costly shading above runs once per pixel however much stands behind it.
-const flat = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, toneMapped: false }); flat.userData.shared = true; flat.onBeforeCompile = s => { s.vertexShader = 'invariant gl_Position;\n' + s.vertexShader; };
+const flat = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }); // a hair further back, so a card that rounds differently still draws the real surface flat.userData.shared = true; flat.onBeforeCompile = s => { s.vertexShader = 'invariant gl_Position;\n' + s.vertexShader; };
 export function depthFirst(scene) {
   const all = []; scene.traverse(o => { if (o.isMesh && o.material === surfaces.material) all.push(o); });
   for (const o of all) { const d = new THREE.Mesh(o.geometry, flat); d.renderOrder = -10; d.matrixAutoUpdate = false; d.userData.layerOnly = d.userData.first = true; o.add(d); }
