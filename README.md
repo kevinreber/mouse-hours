@@ -33,6 +33,7 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/props.js` | Street, park, subway and burrow objects |
 | `js/car.js` | Cars and taxis |
 | `js/assets.js` | Loads the files in `assets/`, places furniture, and walks the people |
+| `tools/hands/` | Closes the giant's hands around his broom and phone in `assets/people/giant.glb` |
 | `tools/surfaces/` | Builds the 4K surfaces and compresses them |
 | `bench/` | Speed test that runs any two versions through the same frames (see `bench/README.md`) |
 | `assets/` | Furniture, people and surfaces, all public domain (see `assets/CREDITS.md`) |
