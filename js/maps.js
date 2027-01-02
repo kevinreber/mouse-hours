@@ -342,7 +342,7 @@ export function park(B, G) {
   snowman(B, 48, 52); W.add({ x: 48, z: 52, r: 3.8, y0: 0, y1: 15 });
   for (const [x, z] of [[-60, -80], [-20, -78], [38, -40], [80, -5], [-80, 30], [25, 40], [-52, 72], [62, 80], [-48, -12], [85, 40]]) { for (let i = 0; i < 6; i++) B.geo('matte:#122016', new THREE.IcosahedronGeometry(2.3 + (i % 3) * .4, 2), x + Math.sin(i * 1.05) * 3.1, 4.2 + (i % 2), z + Math.cos(i * 1.05) * 3.1); B.leaves(1100, i => { const q = i % 6, R = 2.5 + (q % 3) * .45 + r() * .5, a = r() * 7, b = Math.acos(1 - 2 * r()), y = Math.cos(b) * R; return [x + Math.sin(q * 1.05) * 3.1 + Math.sin(a) * Math.sin(b) * R, 4.2 + q % 2 + y, z + Math.cos(q * 1.05) * 3.1 + Math.cos(a) * Math.sin(b) * R, .9 + r() * .4, .5, a + r() - .5, -.9 + r() * 1.5, y > 1.9 && r() < .5 ? '#c4cede' : ['#2f4d2f', '#3c5c36', '#243f28'][i % 3]]; }); W.add({ x, z, r: 6, y0: 2, y1: 6.4, see: 1 }); B.cyl('bark', x, 0, z, .7, 3); snowPile(B, x, z, 5, 5.6); }
   rock(B, '#8f8a84', -78, .6, -78, 9, [1.1, .72, 1]); W.add({ x: -78, z: -78, r: 8.4, y0: 0, y1: 6, climb: 1 });
-  for (let i = 0; i < 30; i++) snowPile(B, r() * 180 - 90, r() * 180 - 90, 3 + r() * 6);
+  for (let i = 0; i < 30; i++) { const x = r() * 180 - 90, z = r() * 180 - 90, R = 3 + r() * 6; if (Math.hypot(x, z - 90) > R * 1.2 + 3) snowPile(B, x, z, R); } // none on top of Pip at the mouse hole
   hole(B, 0, 0, 94.9, PI, 2.3, '#ffb765'); B.box('concrete:#b8a890', -5, 0, 95, 4, 22, 3).box('concrete:#b8a890', 5, 0, 95, 4, 22, 3);
   const items = scatter(W, 19, 44, [[-90, 90, -90, 90]], ['peanut', 'popcorn', 'pretzel', 'crumb', 'cereal']);
   for (const [i, p] of [[-30, -5], [52, -18], [-66, -58], [62, 58], [-8, -86]].entries()) items.push({ type: 'acorn', id: 'acorn' + (i + 1), x: p[0], y: 0, z: p[1] });
