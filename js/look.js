@@ -53,19 +53,19 @@ const BAD = 'bool bad(vec3 c){ return any(greaterThanEqual(floatBitsToUint(c) & 
 // joined frames are stored squeezed below 1, as brightness and two colour differences; open() undoes that
 const DEC = `uniform float ex; vec3 open(vec3 c){ c = max(vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z), 0.); return c / max(1. - max(c.r, max(c.g, c.b)), .004); }`;
 // Quality steps. scale: how much of the screen's resolution is drawn before the frames are joined into a sharp one. pool: tiles
-// along each side of the 4K pool. detail, steps: surface depth (js/surface.js). ao, dust: samples per pixel. shadow: map size.
+// along each side of the 4K pool. least: how far js/pace.js may shrink the picture when frames are slow. detail, steps: surface depth (js/surface.js). ao, dust: samples per pixel. shadow: map size.
 export const TIERS = {
-  low: { scale: 1, taa: 0, pool: 0, detail: 0, steps: 0, ao: 0, dust: 0, shadow: 2048, fur: .5 },
-  medium: { scale: .67, taa: 1, pool: 12, detail: 2, steps: 5, ao: 5, dust: 4, shadow: 2048, fur: .75 },
-  high: { scale: .77, taa: 1, pool: 18, detail: 3, steps: 8, ao: 7, dust: 6, shadow: 2560, fur: 1 },
-  ultra: { scale: 1, taa: 1, pool: 24, detail: 3, steps: 12, ao: 10, dust: 8, shadow: 3072, fur: 1 },
+  low: { scale: 1, least: .65, taa: 0, pool: 0, detail: 0, steps: 0, ao: 0, dust: 0, shadow: 2048, fur: .5 },
+  medium: { scale: .67, least: .55, taa: 1, pool: 12, detail: 2, steps: 5, ao: 5, dust: 4, shadow: 2048, fur: .75 },
+  high: { scale: .77, least: .65, taa: 1, pool: 18, detail: 3, steps: 8, ao: 7, dust: 6, shadow: 2560, fur: 1 },
+  ultra: { scale: 1, least: .5, taa: 1, pool: 24, detail: 3, steps: 12, ao: 10, dust: 8, shadow: 3072, fur: 1 },
 };
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 const HDR = { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F', depthBuffer: false }; // 4 bytes a pixel instead of 8
 
 export class Picture {
   constructor(R) {
-    this.R = R; this.tier = TIERS.high; this.frame = 0; this.fresh = true;
+    this.R = R; this.tier = TIERS.high; this.frame = 0; this.fresh = true; this.squeeze = 1;
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera();
     const rt = (o = HDR) => new THREE.WebGLRenderTarget(1, 1, o);
     this.main = new THREE.WebGLRenderTarget(1, 1, { ...HDR, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
@@ -147,9 +147,16 @@ export class Picture {
         gl_FragColor.rgb += g * mix(.034, .016, sqrt(clamp(l * ex, 0., 1.)));
       }`, { toneMapped: true });
   }
+  // Draw each frame at a share of the level's usual size. The joined picture keeps its full size and what it already holds,
+  // so the change doesn't show as a jump.
+  shrink(k) { this.squeeze = k; if (this.w && this.tier.taa) this.inner(); }
+  inner() {
+    const k = this.tier.scale * this.squeeze, lw = this.lw = Math.max(2, Math.round(this.w * k)), lh = this.lh = Math.max(2, Math.round(this.h * k)), ao = this.tier.ao;
+    this.main.setSize(lw, lh); this.lit.setSize(ao ? lw : 1, ao ? lh : 1); this.ao.setSize(ao ? lw >> 1 : 1, ao ? lh >> 1 : 1);
+  }
   resize() {
-    const s = this.R.getDrawingBufferSize(this.size), w = Math.max(2, s.x), h = Math.max(2, s.y), k = this.tier.scale * (this.squeeze || 1), lw = Math.max(2, Math.round(w * k)), lh = Math.max(2, Math.round(h * k)); this.w = w; this.h = h; this.lw = lw; this.lh = lh; this.k = k; this.fresh = true; if (!this.tier.taa) return;
-    this.main.setSize(lw, lh); this.lit.setSize(this.tier.ao ? lw : 1, this.tier.ao ? lh : 1); this.ao.setSize(this.tier.ao ? lw >> 1 : 1, this.tier.ao ? lh >> 1 : 1); for (const t of this.hist) t.setSize(w, h);
+    const s = this.R.getDrawingBufferSize(this.size), w = Math.max(2, s.x), h = Math.max(2, s.y); this.w = w; this.h = h; this.fresh = true; if (!this.tier.taa) return;
+    this.inner(); for (const t of this.hist) t.setSize(w, h);
     this.b[0].setSize(w >> 2, h >> 2); this.b[1].setSize(w >> 2, h >> 2); this.b[2].setSize(w >> 4, h >> 4); this.b[3].setSize(w >> 4, h >> 4);
   }
   setTier(t) { this.tier = t; det.value = t.taa ? 1 : 0; if (t.ao) { const d = this.mAO.defines; d.AO = t.ao; d.DUST = t.dust; this.mAO.needsUpdate = true; } this.w = 0; if (!t.taa) for (const r of [this.main, this.ao, this.lit, ...this.hist, ...this.b, this.motion.rt]) r.dispose(); }

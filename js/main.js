@@ -9,6 +9,7 @@ import { Picture, TIERS, motes, wear } from './look.js';
 import { makeSurfaces, setDetail, tickSurface, depthFirst } from './surface.js';
 import { LAYERS } from './vt.js';
 import { Visible, StillShadows } from './visible.js';
+import { Pace } from './pace.js';
 import { rodent, mouseView } from './critters.js';
 import { ITEMS, itemMesh } from './items.js';
 import { TRIBES, STAGES, SIDE, talk, rank } from './story.js';
@@ -36,15 +37,20 @@ const cam = new THREE.PerspectiveCamera(78, 1, .06, 700); let scene, envTex, sun
   m('#1c2440', .8, 90, 60, 90, 0, 29, 0); m('#0c0c10', 1, 88, .5, 88, 0, 0, 0); for (const z of [-30, 30]) { m('#3a2c28', .7, 88, 26, 2, 0, 13, z); for (let i = 0; i < 9; i++) m(i % 3 ? '#ffbe6a' : '#a8c8ff', i % 2 ? 5 : 1.6, 4, 6, .5, -36 + i * 9, 6 + i * 5 % 14, z - Math.sign(z) * 1.4); } for (const x of [-26, 6, 34]) m('#ffcf8a', 26, 3, 1, 3, x, 24, 8);
   carEnv.tex = p.fromScene(s, .01).texture; }
 $('view').addEventListener('webglcontextrestored', () => location.reload()); usePacker(R); const surf = makeSurfaces(R), pic = new Picture(R), seen_ = new Visible(R), still = new StillShadows(R); let air = null, eyes = 1;
-let px = 1; const setPx = v => { px = v; R.setPixelRatio(v); resize(); };
+let px = 1; const setPx = v => { px = v; resolution(); resize(); };
 function resize() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize);
-const STEPS = ['low', 'medium', 'high', 'ultra']; let tier = 'high'; // auto starts at high (medium on phones) and moves one step at a time
+const STEPS = ['low', 'medium', 'high', 'ultra']; let tier = 'high'; // auto starts at high (medium on phones) and can go down to medium
+const pace = new Pace(); // lowers the resolution while frames are slow, at every level
 function setTier(k) {
-  tier = k; const q = TIERS[k]; pic.squeeze = 1; pic.setTier(q); surf.setPool(q.pool); setDetail(q.detail, q.steps, q.taa); surf.uniforms.uScale.value = 1 / q.scale;
+  tier = k; const q = TIERS[k]; pic.setTier(q); surf.setPool(q.pool); setDetail(q.detail, q.steps, q.taa); resolution();
   if (sun && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.setScalar(q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; still.reset(scene, sun); } seen_.on = still.on = !!q.taa;
 }
-const applyQual = () => { setTier(pref.qual === 'auto' ? isTouch ? 'medium' : 'high' : pref.qual); setPx(pref.qual === 'low' ? .75 : Math.min(devicePixelRatio || 1, pref.qual === 'ultra' || pref.qual === 'high' ? 2 : 1.5)); };
+// Low draws straight to the screen, so there the screen's own picture shrinks. The other levels shrink what is drawn for each frame.
+function resolution() {
+  const q = TIERS[tier], r = q.taa ? px : px * pace.k; pic.shrink(pace.k); surf.uniforms.uScale.value = 1 / (q.scale * pace.k); if (r !== R.getPixelRatio()) { R.setPixelRatio(r); resize(); }
+}
+const applyQual = () => { pace.reset(); setTier(pref.qual === 'auto' ? isTouch ? 'medium' : 'high' : pref.qual); setPx(pref.qual === 'low' ? .75 : Math.min(devicePixelRatio || 1, pref.qual === 'ultra' || pref.qual === 'high' ? 2 : 1.5)); };
 
 /* ---------- player ---------- */
 const P = { x: 0, y: 0, z: 0, r: .36, h: .8, step: .5, grounded: true, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.05, face: 0, stam: 1, inv: 0, coyote: 0, jumpQ: 0, climbing: false, camY: 0, step_t: 0, noise: 0, shake: 0, sneak: false, slip: 0, air: 0 };
@@ -95,7 +101,7 @@ function build(name, from) {
   for (const c of L.cars || []) { c.mesh.rotation.y = c.dir * Math.PI / 2; scene.add(c.mesh); } for (const w of L.walkers || []) { w.mesh.rotation.y = w.dir * Math.PI / 2; scene.add(w.mesh); w.ph = Math.random() * 6; }
   if (L.train) L.train.t = 6;
   if (L.snow) { const n = 1100, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = Math.random() * 80; p[i * 3 + 1] = Math.random() * 40; p[i * 3 + 2] = Math.random() * 80; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); snow = new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff', size: .22, map: glowTex, transparent: true, depthWrite: false, opacity: .85 })); snow.frustumCulled = false; scene.add(snow); }
-  G.refresh(); depthFirst(scene); scene.updateMatrixWorld(true); seen_.reset(scene); still.reset(scene, sun); pic.fresh = true; warm(); rehearse(); reflect();
+  G.refresh(); depthFirst(scene); scene.updateMatrixWorld(true); seen_.reset(scene); still.reset(scene, sun); pic.fresh = true; pace.rest(); warm(); rehearse(); reflect();
 }
 // Build every shader at once, before the first frame needs them one by one.
 const warm = () => { R.setRenderTarget(pic.tier.taa ? pic.main : null); R.compile(scene, cam); R.setRenderTarget(null); };
@@ -344,7 +350,7 @@ function updateCamera(dt) {
 }
 
 /* ---------- loop ---------- */
-let last = performance.now(), slow = 0, rough = 0, calm = 0, frames = 0, fT = 0, lastHint = '';
+let last = performance.now(), lastHint = '';
 function step(dt) {
   t += dt; if (mode === 'play') { S.time += dt; const n = Math.max(1, Math.ceil(dt / .017)); for (let i = 0; i < n && mode === 'play'; i++) movePlayer(dt / n); if (mode === 'play') updateWorld(dt); }
   else if (mode === 'title' || mode === 'talk') L.update?.(t, dt);
@@ -356,20 +362,18 @@ function lightEyes(dt) {
   _d.set(...o).normalize(); _a.set(_d.z, 0, -_d.x).normalize(); _b.crossVectors(_d, _a);
   const p = sun.target.position.set(P.x, P.y, P.z), k = p.dot(_a), m = p.dot(_b); const ka = Math.round(k / u), kb = Math.round(m / u), kc = Math.round(p.dot(_d) / 6); p.addScaledVector(_a, ka * u - k).addScaledVector(_b, kb * u - m).addScaledVector(_d, kc * 6 - p.dot(_d)); sun.position.copy(p).addScaledVector(_d, 80); still.update([ka, kb, kc].join());
   const e = cam.position, lit = W.ray(e.x, e.y, e.z, _d.x, _d.y, _d.z, 60, true) >= 59; eyes = damp(eyes, P.beam > .3 ? .8 : lit ? 1 : L.look.dark, lit || P.beam > .3 ? 2.6 : 1.1, dt); R.toneMappingExposure = L.look.ex * eyes;
-  cam.updateMatrixWorld(); air.userData.tick(t, e, sun, R.domElement.height);
+  cam.updateMatrixWorld(); const small = pic.tier.taa ? pace.k : 1; air.userData.tick(t, e, sun, R.domElement.height * small); if (snow) snow.material.size = .22 * small; // flakes are sized in pixels
 }
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = clamp(raw, .001, .05); last = now; if (loading && !scene || !L) return; if (L.t0 === undefined) L.t0 = t;
-  if (mode !== 'menu' && mode !== 'end') step(dt); if (mode === 'load') return; updateCamera(dt);
-  lightEyes(dt);
+  if (mode !== 'menu' && mode !== 'end') step(dt); if (mode === 'load') return;
+  if (!document.hidden && !testing) { const say = pace.frame(raw, TIERS[tier].least); if (say === 'size') resolution(); else if (say === 'level' && pref.qual === 'auto' && STEPS.indexOf(tier) > 1) { setTier(STEPS[STEPS.indexOf(tier) - 1]); pace.rest(); for (const h of hunters) if (h.giant) h.giant.torch.castShadow = false; } } // before drawing, so a new size is never shown empty
+  updateCamera(dt); lightEyes(dt);
   if (snow) { const a = snow.geometry.attributes.position, A = a.array; for (let i = 0; i < A.length; i += 3) { A[i] += Math.sin(t + i) * dt * .8 + dt * 1.2; A[i + 1] -= dt * (3 + i % 5 * .4); if (A[i + 1] < 0) A[i + 1] += 40; A[i] = ((A[i] - P.x) % 80 + 120) % 80 - 40 + P.x; A[i + 2] = ((A[i + 2] - P.z) % 80 + 120) % 80 - 40 + P.z; } a.needsUpdate = true; }
   seen_.lod(cam, pic.h || innerHeight); seen_.draw(cam); surf.update(); tickSurface(pic.frame); seen_.cull(cam); still.move(seen_.all); pic.list = seen_.list; seen_.motion = pic.motion; pic.render(scene, cam, sun, t, L.look); seen_.restore(); reflectStep(); soundscape({ L, W, P, mode, hunters, room }, dt); tickMusic(danger >= 2 ? 1 : danger ? .3 : 0); tickFear(dt, mode === 'play' ? danger : 0, mode === 'menu' || mode === 'end');
   if (L.name === 'burrow' && !S.flags.ended && (mode === 'play' || mode === 'talk') && tickUpstairs(dt, P, mode === 'talk')) P.shake = Math.max(P.shake, .04);
   if (mode === 'talk') { const l = node.t[li]; if (chars >= l.length) { if ($('line').textContent !== l) $('line').textContent = l; } else { const pc = chars | 0; chars += dt * 52; if ((chars | 0) % 4 === 0 && pc !== (chars | 0) && chars < l.length) sfx(talkTo.tribe); $('line').textContent = l.slice(0, chars | 0); if (chars > l.length) $('line').textContent = l; } }
   if (mode !== 'title') { markers(); $('stam').firstChild.style.transform = `scaleX(${P.stam})`; const e = $('eye'), s = danger >= 2 ? 2 : danger > 0 ? 1 : 0, dark = P.lit < (e.dataset.d === '1' ? .45 : .32), hunt = hunters.some(h => h.state === 'search' && h.aware > .12), say = s === 2 ? 'Spotted!' : hunt ? 'Searching for you' : s ? 'Something noticed' : dark ? 'Hidden in the dark' : 'In the light'; e.dataset.s = s; e.dataset.d = dark ? 1 : 0; if ($('eyet').textContent !== say) $('eyet').textContent = say; $('lit').firstChild.style.transform = `scaleX(${P.lit})`; $('vig').classList.toggle('dark', dark && !!hunters.length); e.style.visibility = hunters.length || hawk ? 'visible' : 'hidden'; let h = ''; if (mode === 'play') for (const [c, m] of HINTS) if (c()) { h = m(); break; } if (h !== lastHint) $('hint').textContent = lastHint = h; }
-  if (raw < .4) { frames++; fT += raw; } if (fT > 2.5) { const fps = frames / fT; if (pref.qual === 'auto' && !document.hidden && !testing) { const i = STEPS.indexOf(tier); rough = fps < 42 ? rough + 1 : 0; calm = fps > 57 ? calm + 1 : 0;
-    if (rough > 1) { rough = 0; if (pic.squeeze > .8) { pic.squeeze -= .15; pic.w = 0; } else if (i > 1 || i === 1 && !slow) { if (i === 1) { slow = 9; setPx(Math.max(.6, px * .75)); } else setTier(STEPS[i - 1]); slow++; for (const h of hunters) if (h.giant) h.giant.torch.castShadow = false; } }
-    else if (calm > 4 && pic.squeeze < 1 && slow < 3) { calm = 0; slow++; pic.squeeze = 1; pic.w = 0; } surf.uniforms.uScale.value = 1 / (TIERS[tier].scale * pic.squeeze); } frames = fT = 0; }
 }
 let testing = false;
 
@@ -387,4 +391,4 @@ async function boot() {
 }
 window.claude?.hot?.snapshot?.(() => ({ save: mode === 'title' ? saved : S }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => { if (d?.save) saved = d.save; boot(); }); else boot();
-window.__game = { G, P, W: () => W, get L() { return L; }, get S() { return S; }, set S(v) { S = v; }, get mode() { return mode; }, get hunters() { return hunters; }, get items() { return items; }, get npcs() { return npcs; }, go, step, keys, pref, setView, sniff, use, hurt, R, cam, pic, surf, still, seen: seen_, setTier, get tier() { return tier; }, get scene() { return scene; }, busy: packing, stats: () => ({ tier, tiles: surf.stats(), hidden: seen_.hidden, coarse: seen_.coarse, objects: seen_.list.length, stillShadows: still.drawn }), talk, test() { testing = true; } };
+window.__game = { G, P, W: () => W, get L() { return L; }, get S() { return S; }, set S(v) { S = v; }, get mode() { return mode; }, get hunters() { return hunters; }, get items() { return items; }, get npcs() { return npcs; }, go, step, keys, pref, setView, sniff, use, hurt, R, cam, pic, surf, still, seen: seen_, setTier, get tier() { return tier; }, get scene() { return scene; }, busy: packing, pace, stats: () => ({ tier, resolution: pace.k, tiles: surf.stats(), hidden: seen_.hidden, coarse: seen_.coarse, objects: seen_.list.length, stillShadows: still.drawn }), talk, test() { testing = true; } };
