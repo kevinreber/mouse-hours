@@ -18,6 +18,7 @@ import { Giant } from './giant.js';
 import { startAudio, sfx, setMood, tickMusic, setMuted, suspend } from './audio.js';
 import { tickFear, heardStep, tickUpstairs, resetUpstairs } from './dread.js';
 
+// The keys keep the game's first name, Small Hours, so saves made before the rename still load.
 const $ = id => document.getElementById(id), KEY = 'small-hours-save-1', PREF = 'small-hours-prefs';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 const fresh = () => ({ v: 1, map: 'burrow', stage: 0, flags: {}, inv: {}, crumbs: 0, shinies: 0, rep: { rats: 0, squirrels: 0, pigeons: 0 }, hp: 3, max: 3, up: {}, taken: {}, time: 0 });
