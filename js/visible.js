@@ -7,7 +7,7 @@ import { idMaterial, ids, tiled, tickSurface, surfaces } from './surface.js';
 const DIV = 8, EVERY = 3, HOLD = 8, NEAR = 16; // buffer size divider, frames between passes, passes an object stays on after it was last seen, always-drawn distance
 // Coarser versions of a mesh that reuse its points: points that fall in the same small cell become one, and triangles that
 // collapse are dropped. Quick enough to do while playing, and it works on walking people and animals too.
-function coarser(g, cells) {
+export function coarser(g, cells) {
   const p = g.attributes.position, n = p.count, I = g.index, b = g.boundingSphere, s = b.radius * 2 / cells, N = g.attributes.normal, map = new Map(), to = new Uint32Array(n), v = new THREE.Vector3();
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).sub(b.center).divideScalar(s); const a = N ? (N.getX(i) > .3 ? 1 : N.getX(i) < -.3 ? 2 : 0) + (N.getY(i) > .3 ? 3 : N.getY(i) < -.3 ? 6 : 0) + (N.getZ(i) > .3 ? 9 : N.getZ(i) < -.3 ? 18 : 0) : 0, k = ((Math.floor(v.x) + 512) * 1048576 + (Math.floor(v.y) + 512) * 1024 + Math.floor(v.z) + 512) * 32 + a, o = map.get(k); if (o === undefined) map.set(k, i); to[i] = o ?? i; }
   const out = [], c = I ? I.count : n; for (let i = 0; i < c; i += 3) { const a = to[I ? I.getX(i) : i], d = to[I ? I.getX(i + 1) : i + 1], e = to[I ? I.getX(i + 2) : i + 2]; if (a !== d && d !== e && a !== e) out.push(a, d, e); }
