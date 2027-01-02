@@ -7,7 +7,47 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<!-- everything the first screen needs, asked for at once instead of one file leading to the next -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/meshopt_decoder.module.js">
+<link rel="modulepreload" href="js/assets.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/car.js">
+<link rel="modulepreload" href="js/core.js">
+<link rel="modulepreload" href="js/critters.js">
+<link rel="modulepreload" href="js/dread.js">
+<link rel="modulepreload" href="js/friday.js">
+<link rel="modulepreload" href="js/fur.js">
+<link rel="modulepreload" href="js/giant.js">
+<link rel="modulepreload" href="js/items.js">
+<link rel="modulepreload" href="js/look.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/maps.js">
+<link rel="modulepreload" href="js/motion.js">
+<link rel="modulepreload" href="js/pack.js">
+<link rel="modulepreload" href="js/props.js">
+<link rel="modulepreload" href="js/shade.js">
+<link rel="modulepreload" href="js/soundscape.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/surface.js">
+<link rel="modulepreload" href="js/synth.js">
+<link rel="modulepreload" href="js/visible.js">
+<link rel="modulepreload" href="js/vt.js">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/grain.1k.webp">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/grain.1k.json">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/fabric.1k.webp">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/fabric.1k.json">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/metal.1k.webp">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/metal.1k.json">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/card.1k.webp">
+<link rel="preload" as="fetch" crossorigin href="assets/surfaces/card.1k.json">
 </head>
 <body>
 <canvas id="view" aria-label="Game view"></canvas>

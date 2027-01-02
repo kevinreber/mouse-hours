@@ -34,6 +34,7 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/car.js` | Cars and taxis |
 | `js/assets.js` | Loads the files in `assets/`, places furniture, and walks the people |
 | `tools/hands/` | Closes the giant's hands around his broom and phone in `assets/people/giant.glb` |
+| `tools/models/` | Packs the shapes in `assets/models` and `assets/people` without changing them |
 | `tools/surfaces/` | Builds the 4K surfaces and compresses them |
 | `bench/` | Speed test that runs any two versions through the same frames (see `bench/README.md`) |
 | `assets/` | Furniture, people and surfaces, all public domain (see `assets/CREDITS.md`) |
@@ -60,7 +61,9 @@ To add a surface, add its scan to `tools/surfaces/scan.py` (or generate it in `s
 
 Every surface is a 4096 x 4096 set of colour, normal, roughness, occlusion and height, stored as small feature grids and a tiny neural network (about 1 to 1.7 MB instead of 134 MB). A small visibility buffer records which object and which 128-pixel surface tile each part of the screen needs. The graphics card runs the network for just those tiles and keeps them in a fixed-size pool, so memory doesn't grow with the number of surfaces.
 
-A new furniture model goes in `assets/models/`, in the `NEED` list in `js/assets.js` for each place that uses it, and in `assets/CREDITS.md`. Check that its licence allows use in a public repository.
+Opening the game downloads only the code and the burrow's surfaces, because that is where a new game starts. 4B comes in behind the title, and each place downloads what the places next door need once it is open. If you change what a place is built with, update its line in `SURF` in `js/assets.js`. If you add a module or a surface to the burrow, add it to the list at the top of `index.html` too, or it is asked for late.
+
+A new furniture model goes in `assets/models/`, in the `NEED` list in `js/assets.js` for each place that uses it, and in `assets/CREDITS.md`. Run `tools/models/squeeze.mjs` on it first. Check that its licence allows use in a public repository.
 
 ## Hiding
 
