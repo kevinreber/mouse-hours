@@ -28,7 +28,7 @@ export class Visible {
   grab() {
     const this0 = this; this.scene.traverse(o => {
       if (!o.isMesh || this.known.has(o)) return; this.known.add(o); this.all.push(o); const m = [o.material].flat()[0], id = this.list.length + 1, d = o.userData; if (o.userData.layerOnly || m.transparent || m.depthWrite === false || m.isShaderMaterial) { o.layers.enable(0); d.skip = true; return; }
-      d.vid = id; d.seen = 1e9; d.thin = o.isInstancedMesh || m.isMeshBasicMaterial || sparse(o.geometry); /* plain glowing things are tiny and cost nothing */ this.list.push(o); const t = o.geometry.attributes.tuv ? 1 : 0, old = o.userData.hooked || o.onBeforeRender; d.hooked = old;
+      d.vid = id; d.seen = 1e9; d.thin = o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || m.isMeshBasicMaterial || sparse(o.geometry); /* plain glowing things are tiny and cost nothing */ this.list.push(o); const t = o.geometry.attributes.tuv ? 1 : 0, old = o.userData.hooked || o.onBeforeRender; d.hooked = old;
       o.onBeforeRender = function (R, S, c, g, mat, grp) { if (S.overrideMaterial && mat.uniforms?.uId) { ids.value = d.vid; tiled.value = t; mat.uniformsNeedUpdate = true; } else if (S.overrideMaterial && mat.uniforms?.uPrev) this0.motion?.set(o, mat); old.call(this, R, S, c, g, mat, grp); };
     });
   }
