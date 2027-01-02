@@ -14,7 +14,7 @@ const rough = (k, f, s = 0) => (x, y, z) => 1 + k * ((noise(x * f + s + 9, y * f
 export function snowPile(B, x, z, r, y = 0) { // wind-blown drift that thins out to nothing
   const R = 13, A = 34, pos = [], idx = [], sd = x * 3.1 + z; for (let i = 0; i <= R; i++) for (let j = 0; j < A; j++) { const a = j / A * PI * 2, q = i / R, edge = r * (.8 + .34 * noise(Math.sin(a) * 1.6 + sd, Math.cos(a) * 1.6, 3)), px = Math.sin(a) * q * edge, pz = Math.cos(a) * q * edge * .82, h = r * .2 * Math.pow(1 - q * q, 1.25) * (.72 + .56 * noise(px * .5 + sd, 1, pz * .5)) + .05 * (noise(px * 2.2, sd, pz * 2.2) - .4) * (1 - q); pos.push(px, h + .035 * (1 - q) - .015, pz); }
   for (let i = 0; i < R; i++) for (let j = 0; j < A; j++) { const a = i * A + j, b = i * A + (j + 1) % A; idx.push(a, a + A, b, b, a + A, b + A); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); B.geo('snow', g, x, y, z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); B.geo('snow', g, x, y, z); (B.world.drifts ||= []).push([x, z, r]);
 }
 export function rock(B, c, x, y, z, r, s = [1, .65, 1]) { const g = lump(1, (a, b, d) => { const e = noise(a * 1.4 + x, b * 1.4, d * 1.4 + z), f = 1 - Math.abs(noise(a * 2.6 + z, b * 2.6 + 4, d * 2.6) - .5) * 2; return .72 + e * .4 + f * .13 + noise(a * 9, b * 9, d * 9 + x) * .04; }, r > 3 ? 56 : 18); B.geo('concrete:' + c, g, x, y, z, { s: s.map(v => v * r), ry: x }); }
 // Blades follow the camera and wrap around it. clear: [[x0, x1, z0, z1]] bare rectangles, pond: [x, z, r].

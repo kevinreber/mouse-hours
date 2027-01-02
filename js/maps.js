@@ -38,7 +38,7 @@ function trashBag(B, x, z, s = 3, y = 0, c = '#17181c') {
     let q = .93 + .07 * Math.sin(a * 3 + k * 2) * Math.cos(d * 3.4 + k) + .1 * f(th * 6 + Math.sin(b * 5 + k) * .8, k) * up + .05 * f(a * 5 + b * 7, d * 4 + k) + .025 * f(a * 13, b * 11 + d * 9); const w = b > .72 ? 1 - (b - .72) * 2.9 : 1; p.setXYZ(i, a * q * Math.max(.13, w), Math.max(-.62, b * q * .86) + Math.max(0, b - .72) * 1.5, d * q * Math.max(.13, w)); }
     const map = new Map(); g.computeVertexNormals(); const N = g.attributes.normal, key = i => `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; for (let i = 0; i < p.count; i++) { const e = map.get(key(i)) || new THREE.Vector3(); e.add(v.fromBufferAttribute(N, i)); map.set(key(i), e); } for (let i = 0; i < p.count; i++) { v.copy(map.get(key(i))).normalize(); N.setXYZ(i, v.x, v.y, v.z); } return g; });
   B.geo('gloss:' + c, bags[Math.abs(x * 7 + z | 0) % 3], x, y + s * .6, z, { s: [s, s * .95, s * .97], ry: x * 3 + z }).geo('gloss:' + c, new THREE.TorusGeometry(s * .13, s * .05, 6, 12), x, y + s * 1.5, z, { rx: PI / 2 });
-  B.world.add({ x, z, r: s * .86, y0: y, y1: y + s * 1.4, climb: 1 });
+  B.world.add({ x, z, r: s * .86, y0: y, y1: y + s * 1.4, climb: 1, m: 'bag' });
 }
 function lamp(B, x, z, y = 0, light = true, h = 34) {
   lampPost(B, x, z, y, h);
