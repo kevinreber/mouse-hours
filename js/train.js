@@ -70,7 +70,7 @@ function shape() {
     glow(box(0, 34.95, s * 4.6, I * 2 - 3, .2, 1.3), '#fff3d8'); for (const x of [-I, I]) room(sheet(span(0, R, 4), span(FLOOR, 35, 5), (z, y) => [x, y, s * z], (x > 0) === (s > 0)), '#3b372e');
     for (const [a, b] of [[-45.5, -39], [-24.8, -7.2], [7.2, 24.8], [39, 45.5]]) { const n = Math.round((b - a) / 4.4), w = (b - a) / n; for (let i = 0; i < n; i++) { const x = a + (i + .5) * w, c = i % 3 === 1 ? '#c8862a' : '#a8481c'; room(box(x, FLOOR + 5.3, s * (R - 2.6), w - .14, .5, 4.6, .22), c); room(box(x, FLOOR + 7.6, s * (R - .55), w - .14, 4.6, .5, .22), c); } room(box((a + b) / 2, FLOOR + 2.4, s * (R - 2.2), b - a, 4.8, .3), '#6d685c'); // bucket seats
       for (const x of [a - .2, b + .2]) room(pipe([[x, FLOOR, s * (R - 4.7)], [x, FLOOR + 11, s * (R - 4.7)], [x, 33.8, s * (R - 2.5)]], .2, 14), '#d5d8d6'); const k = Math.max(1, Math.round((b - a) / 5)); for (let i = 0; i < k; i++) { const q = (b - a) / k, x = a + (i + .5) * q, t = ['#b5301f', '#e0b23a', '#2b5f80', '#d9d2bd', '#3f6a3c'][(i * 3 + Math.round(a) + 90) % 5], t2 = ['#f0e2b8', '#7a2018', '#f2ead0', '#23477a', '#efd98a'][(i * 3 + Math.round(a) + 90) % 5]; for (const [dx, y, w2, h, o, c] of [[0, 32.6, q - .25, 2.4, 0, t], [-q * .18, 32.9, q * .42, .5, .06, t2], [-q * .2, 32.1, q * .36, .25, .06, t2], [q * .28, 32.5, q * .22, 1.5, .06, t2]]) room(put(new THREE.PlaneGeometry(w2, h), x + dx, y, s * (R - .7 - o), s > 0 ? .2 : -.2, s > 0 ? PI : 0), c); } } // adverts
-    room(rod(.2, 90, 0, 32.2, s * 5.6, 0, PI / 2), '#d5d8d6');
+    room(rod(.2, 90, 0, RAIL[0], s * RAIL[1], 0, PI / 2), '#d5d8d6');
   } for (const x of [-37.5, -26.5, -16, -5.5, 5.5, 16, 26.5, 37.5]) room(rod(.2, 35 - FLOOR, x, (35 + FLOOR) / 2, x % 16 ? 1.6 : 0), '#d5d8d6');
   // underneath: frame, wheels, motors, pipes and boxes
   const soot = (g, c) => dark(g, c, (x, y) => lerp(.5, 1, THREE.MathUtils.smoothstep(y, 1, 9))); soot(box(0, 11.4, 0, 97, 1.4, 20.6), '#1d1c1b'); for (const s of [-1, 1]) soot(box(0, 10.3, s * 5, 94, 1.5, .9), '#2a2826'); for (let x = -44; x <= 44; x += 5.5) soot(box(x, 10.5, 0, .5, .9, 20), '#2a2826');
@@ -89,18 +89,24 @@ function pick(g, keep, index) { const o = new THREE.BufferGeometry(); for (const
 /* ---------- people on board ---------- */
 // Everyone is a still copy of a walker, thinned out and frozen in a pose, and joined into one mesh per material.
 const X = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dir = (...v) => new THREE.Vector3(...v).normalize();
-function pose(g, sit, hold) {
+const RAIL = [32.2, 5.6], va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(); // height of the grab rails, and how far they run from the middle
+// grab: where the wrist goes, in the rider's own space, for the arm that holds the rail
+function pose(g, sit, hold, grab) {
   for (const l of g.userData.legs) {
-    if (sit) { l.up.quaternion.setFromAxisAngle(X, -1.5); l.lo.quaternion.setFromAxisAngle(X, 1.45); l.ft.quaternion.identity(); } const up = sit ? dir(l.s * .2, -.9, .42) : hold === l.s ? dir(l.s * .3, .72, .62) : dir(l.s * .17, -1, .05), fore = sit ? dir(-l.s * .45, -.25, .85) : hold === l.s ? dir(-l.s * .15, .92, .35) : dir(l.s * .02, -1, .2);
+    if (sit) { l.up.quaternion.setFromAxisAngle(X, -1.5); l.lo.quaternion.setFromAxisAngle(X, 1.45); l.ft.quaternion.identity(); } let up = sit ? dir(l.s * .2, -.9, .42) : dir(l.s * .17, -1, .05), fore = sit ? dir(-l.s * .45, -.25, .85) : dir(l.s * .02, -1, .2);
+    if (hold === l.s) { // bend the elbow, down and out, so that the wrist lands on the spot
+      g.updateMatrixWorld(true); const to = vb.copy(grab).sub(l.arm.getWorldPosition(va)).divideScalar(g.scale.x), a = l.fore.position.length(), b = l.hand.position.length(), d = Math.min(to.length(), (a + b) * .985), k = (a * a + d * d - b * b) / (2 * a * d); to.normalize(); const out = vc.set(l.s * .55, -1, -.1).addScaledVector(to, -vc.dot(to)).normalize();
+      up = to.clone().multiplyScalar(k).addScaledVector(out, Math.sqrt(1 - k * k)); fore = to.clone().multiplyScalar(d).addScaledVector(up, -a).normalize();
+    }
     q1.setFromUnitVectors(l.u0, up); l.arm.quaternion.copy(q1); q2.setFromUnitVectors(l.f0, fore); l.fore.quaternion.copy(q1).invert().multiply(q2);
   } g.traverse(b => { if (b.name === 'head') b.rotation.set(sit ? .32 : .05, hold * .25, 0); });
 }
 // kind, seat or arm in the air (-1, 1), x, z, turn
-const RIDERS = [['suit', 1, 0, -21, 8.4, PI], ['woman', 1, 0, -11.5, 8.6, PI], ['woman', 1, 0, 19, -8.6, 0], ['suit', 1, 0, 12, -8.4, 0], ['suit', 0, 1, -28, -4.2, .5], ['woman', 0, -1, 3, 4, 2.7], ['suit', 0, -1, 29, 3.8, PI - .4], ['woman', 0, 1, 37, -3.4, 1.2]];
+const RIDERS = [['suit', 1, 0, -21, 8.4, PI], ['woman', 1, 0, -11.5, 8.6, PI], ['woman', 1, 0, 19, -8.6, 0], ['suit', 1, 0, 12, -8.4, 0], ['suit', 0, 1, -28, -2.3, PI - .25], ['woman', 0, -1, 3, 2.3, .2], ['suit', 0, -1, 29, 2.3, -.15], ['woman', 0, 1, 36, -2.3, PI + .3]];
 let crowd; function people() {
   const mats = {}, fresh = !crowd, v = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Matrix4(); if (fresh) crowd = {};
   for (const [k, sit, hold, x, z, ry] of RIDERS) {
-    const g = human(k, { scale: .91 }); if (!g.userData.legs[0].up) continue; if (fresh) { g.userData.anim(0, 0, 0, x); pose(g, sit, hold); g.updateMatrixWorld(true); } const parts = []; let low = 1e9;
+    const g = human(k, { scale: .91 }); if (!g.userData.legs[0].up) continue; if (fresh) { g.userData.anim(0, 0, 0, x); pose(g, sit, hold, hold && va.set(hold * 1.9, RAIL[0] - FLOOR - .95, RAIL[1] - Math.abs(z) - .4).clone()); g.updateMatrixWorld(true); } const parts = []; let low = 1e9;
     g.traverse(o => { if (!o.isMesh || (o.geometry.index?.count || 0) < 900) return; const id = k + o.material.name; if (!mats[id]) { const c = mats[id] = o.material.clone(); c.emissive.set('#ffe9c8'); c.emissiveMap = c.map; c.emissiveIntensity = .3; } if (!fresh) return;
       o.geometry.computeBoundingSphere(); const s = coarser(o.geometry, /skin/i.test(o.material.name) ? 42 : /shoe/i.test(o.material.name) ? 12 : 28), I = s.index.array, map = new Map(), keep = [], id2 = Array.from(I, i => { let t = map.get(i); if (t === undefined) { map.set(i, t = keep.length); keep.push(i); } return t; }), a = pick({ attributes: { position: s.attributes.position, normal: s.attributes.normal, uv: s.attributes.uv } }, keep, id2), p = a.attributes.position, N = a.attributes.normal;
       const e = .02; keep.forEach((i, j) => { v.fromBufferAttribute(o.geometry.attributes.position, i); n.fromBufferAttribute(o.geometry.attributes.normal, i).multiplyScalar(e).add(v); o.applyBoneTransform(i, v); o.applyBoneTransform(i, n); v.applyMatrix4(o.matrixWorld); n.applyMatrix4(o.matrixWorld).sub(v).normalize(); p.setXYZ(j, v.x, v.y, v.z); N.setXYZ(j, n.x, n.y, n.z); low = Math.min(low, v.y); }); parts.push([id, a]); });

@@ -38,7 +38,7 @@ let parts, wheelParts;
 function shape() {
   const P = { paint: [], glass: [], black: [], rubber: [], chrome: [], seat: [], lamp: [], red: [], amber: [], under: [], skin: [] };
   // stations along the car, dense at both ends and exactly on the arch edges
-  const zs = new Set([0, 3, 6, 8, -3, -6, -8]); for (let i = 0; i <= 12; i++) { const e = HL * (1 - Math.pow(i / 12, 2.4) * .2); zs.add(e); zs.add(-e); }
+  const zs = new Set([0, 3, 6, 7.6, -1.2, -3, -6, -8.2]); for (let i = 0; i <= 12; i++) { const e = HL * (1 - Math.pow(i / 12, 2.4) * .2); zs.add(e); zs.add(-e); }
   for (const w of [WZ, -WZ]) for (let i = 0; i <= 18; i++) zs.add(w - ARCH * Math.cos(i / 18 * Math.PI));
   const Z = [...zs].sort((a, b) => a - b), T = [0, .05, .1, .2, .28, .36, .44, .52, .6, .655, .69, .72, .79, .86, .93, 1], floor = z => { const d = Math.min(Math.abs(z - WZ), Math.abs(z + WZ)); return d < ARCH - 1e-6 ? Math.max(SILL, WR + Math.sqrt(ARCH * ARCH - d * d)) : SILL + 2.4 * smooth(18.2, 20, Math.abs(z)); };
   for (const s of [-1, 1]) P.paint.push(trueSide(grid(Z.length, T.length + 8, (i, j) => {
@@ -63,7 +63,7 @@ function shape() {
   // someone at the wheel: coat, arms, head and a knitted hat; you only see them from below and through glass
   { const X = 3.3, rnd = (r, x, y, z, sc) => at(new THREE.SphereGeometry(r, r > .5 ? 16 : 8, r > .5 ? 11 : 6), x, y, z, 0, 0, 0, sc); P.seat.push(rnd(1, X, 11.5, .1, [1.75, 2.1, .95]), rnd(1, X, 12.5, .1, [1.9, .85, .85])); for (const s of [-1, 1]) P.seat.push(tube([[X + s * 1.65, 12.5, .1], [X + s * 2, 11.2, 1.2], [X + s * 1.3, 11.6, 3.2]], .42, 10, 8)); P.skin.push(rnd(.78, X, 14, .45, [.88, 1.1, 1]), rnd(.14, X, 13.95, 1.28, [1, 1.3, 1]), at(new THREE.CylinderGeometry(.42, .5, .9, 12), X, 13.1, .2)); for (const s of [-1, 1]) P.skin.push(rnd(.26, X + s * 1.2, 11.7, 3.45), rnd(.16, X + s * .72, 14, .4)); P.black.push(at(new THREE.SphereGeometry(.84, 18, 10, 0, 7, 0, 1.45), X, 14.15, .36, -.15)); }
   // panel gaps, trim, handles
-  const edge = (z, a, b) => tube(span(a, b, 14).map(y => [side(z, y) + .005, y, z]),   .065, 20, 4); for (const g of [edge(7.6, 3.1, 9), edge(-1.2, 3.1, 9), edge(-8.2, 7.2, 9)]) P.rubber.push(g, g.clone().scale(-1, 1, 1));
+  const edge = (z, a, b) => tube([a, ...T.map(t => lerp(SILL, shoulder(z), t)).filter(y => y > a + .1 && y < b - .1), b].map(y => [side(z, y) + .01, y, z]), .065, 28, 4); for (const g of [edge(7.6, 3.1, 9), edge(-1.2, 3.1, 9), edge(-8.2, 7.2, 9)]) P.rubber.push(g, g.clone().scale(-1, 1, 1));
   for (const s of [-1, 1]) {
     P.rubber.push(tube(span(-7.9, 7.9, 12).map(z => [s * (side(z, 3.1) + .01), 3.1, z]), .055, 16, 4)); P.black.push(tube(span(-6.1, 6.3, 20).map(z => [s * (side(z, 5.4) + .02), 5.4, z]), .18, 24, 6));
     P.rubber.push(tube(span(8.2, 19.2, 10).map(z => [s * Math.min(6.7, half(z) * .84), deck(Math.min(6.7, half(z) * .84), z) + .01, z]), .055, 20, 4)); for (const z of [1.1, -6.4]) P.chrome.push(at(box(.4, .42, 2.1, .18), s * (side(z, 8.1) + .16), 8.1, z));
@@ -110,7 +110,8 @@ function wheelShape() {
   return { rubber: m(tyre), alloy: m(rim), under: m(disc) };
 }
 // lettering that follows the curve of the door
-const decal = s => { const n = 12, g = grid(n + 1, n + 1, (i, j) => { const z = 3.2 - s * (i / n - .5) * 6.2, y = 6.05 + j / n * 1.94; return [s * (side(z, y) + .03), y, z]; }, false), uv = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) uv.push(i / n, j / n); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return trueSide(g, s); };
+// It sits on the lower door, where a mouse can read it: higher up, the crease hides half of every letter from below. Its rows are the rows of the body panel.
+const decal = s => { const us = Array.from({ length: 13 }, (_, i) => i / 12), ts = [.1, .2, .28, .36, .4], g = grid(13, ts.length, (i, j) => { const z = 3.2 - s * (us[i] - .5) * 6.2, y = lerp(SILL, shoulder(z), ts[j]); return [s * (side(z, y) + .03), y, z]; }, false); g.setAttribute('uv', new THREE.Float32BufferAttribute(us.flatMap(u => ts.flatMap(t => [u, (t - .1) / .3])), 2)); return trueSide(g, s); };
 let M; export const carEnv = { tex: null }; // what the paint reflects, set once by main.js
 const mats = () => {
   const s = (c, r, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, vertexColors: true, envMap: carEnv.tex, envMapIntensity: .5, ...o }), dirt = m => wear(m, { local: true, amt: .6, bump: .006, freq: 1.4 });
