@@ -24,7 +24,7 @@ export const STAGES = [
   { q: 'The Manchego job', o: () => 'Take the wheel of Manchego from the Lucky 7 Deli', at: () => ['bodega', 'manchego'] },
   { q: 'The Manchego job', o: () => 'Get out through the cellar hatch!', at: () => ['bodega', 'exit'] },
   { q: 'The Midwinter Feast', o: () => 'Bring everything home to Mama Brie', at: () => ['burrow', 'mama'] },
-  { q: 'Small hours', o: () => 'The city is yours. Finish favours and hunt for shinies.', at: () => null },
+  { q: 'Mouse hours', o: () => 'The city is yours. Finish favours and hunt for shinies.', at: () => null },
 ];
 export const SIDE = [
   { id: 'star', n: 'A star for Nib', on: S => S.flags.q_star, done: S => S.flags.star_done, o: S => has(S, 'star') ? 'Give Nib the star' : 'Find the glowing star on top of the bookcase in 4B' },
