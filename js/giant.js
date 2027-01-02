@@ -63,7 +63,7 @@ export class Giant {
     if (off > .5 || d > 17) return false;
     const kind = under ? this.crouch > .8 ? 'sweep' : null : P.y < 2 && d < 7.5 && this.last !== 'stomp' ? 'stomp' : d > 3 && d < 13.5 && P.y < 13 ? 'slam' : P.y < 2 && d < 7.5 ? 'stomp' : null;
     if (!kind) return false;
-    c.sfx('whoosh'); this.last = kind; this.move = { kind, k: 0, x: P.x, y: P.y, z: P.z, yaw: Math.atan2(dx, dz) };
+    c.sfx('whoosh', 1, h); this.last = kind; this.move = { kind, k: 0, x: P.x, y: P.y, z: P.z, yaw: Math.atan2(dx, dz) };
     const tip = { stomp: 'His foot goes up. MOVE!', slam: 'The broom goes up. Dodge sideways!', sweep: 'He can see under here! Jump the broom or run out the other side.' }[kind]; if (!this.told[kind]) { this.told[kind] = 1; c.toast(tip, true); }
     return true;
   }
@@ -78,13 +78,13 @@ export class Giant {
     } else if (m.kind === 'slam') {
       if (hit) { const x = h.x + s * REACH, z = h.z + o * REACH; this.thud(c, x - s * 1.5, m.y, z - o * 1.5, Math.hypot(P.x - x, P.z - z), 1); if (along > 2 && along < REACH + 1.6 && Math.abs(side) < (along > REACH - 4 ? 2.5 : 1) && Math.abs(P.y - m.y) < 1.8 && !covered(W, P.x, P.y, P.z)) c.hurt(h.dmg, P.x - o * (side || 1), P.z + s * (side || 1), 'Whacked with the broom!', 15); }
     } else {
-      m.turn = lerp(-.55, .55, ease(clamp((m.k - T[1]) / .75, 0, 1))); if (hit) c.sfx('sweep');
+      m.turn = lerp(-.55, .55, ease(clamp((m.k - T[1]) / .75, 0, 1))); if (hit) c.sfx('sweep', 1, h);
       if (m.k > T[1] && m.k < T[1] + .75) { const a = angDiff(m.yaw + m.turn, Math.atan2(dx, dz)); if (Math.abs(a) < .1 && Math.hypot(dx, dz) < REACH + 5 && P.y < h.y + .9) c.hurt(h.dmg, P.x - o, P.z + s, 'Swept out with the broom!', 13); }
     }
     if (m.k >= T[2]) { this.move = null; this.cd = 1.1; }
   }
   thud(c, x, y, z, d, broom) {
-    c.sfx(broom ? 'whack' : 'slam', clamp(1.2 - d / 50, .3, 1)); c.P.shake = Math.max(c.P.shake, clamp(.55 - d / 45, 0, .5));
+    c.sfx(broom ? 'whack' : 'slam', 1, { x, y, z }); c.P.shake = Math.max(c.P.shake, clamp(.55 - d / 45, 0, .5));
     for (let i = 0; i < 12; i++) { const a = i * .5236, q = halo('#8a7660', 1.4, .2); q.position.set(x + Math.sin(a), y + .3, z + Math.cos(a)); q.userData = { a, k: 0, s: 5 + i % 3 * 2 }; this.scene.add(q); this.dust.push(q); }
   }
   // Runs after the body has moved: arms, broom, light and the shadow of whatever is about to land.
