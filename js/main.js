@@ -2,12 +2,11 @@
 import { THREE, World, Builder, clamp, lerp, damp, angDiff, halo, glowTex } from './core.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAPS } from './maps.js';
-import { need, fetchRest, onlyFor } from './assets.js';
+import { need, fetchNext, onlyFor, surfacesOf } from './assets.js';
 import { usePacker, nowShowing, packing } from './pack.js';
 import { carEnv } from './car.js';
 import { Picture, TIERS, motes, wear } from './look.js';
 import { makeSurfaces, setDetail, tickSurface, depthFirst } from './surface.js';
-import { LAYERS } from './vt.js';
 import { Visible, StillShadows } from './visible.js';
 import { rodent, mouseView } from './critters.js';
 import { ITEMS, itemMesh } from './items.js';
@@ -79,7 +78,7 @@ const SH = 46, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THRE
 function build(name, from) {
   if (scene) scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLineSegments) { if (o !== me && !o.userData.keep) o.geometry?.dispose(); if (o.material?.map && !o.material.userData.shared && o.geometry?.type === 'PlaneGeometry') o.material.map.dispose(); } });
   sun?.dispose(); scene = new THREE.Scene(); W = new World(); B = new Builder(scene, W); G.idle = []; fx = []; marks = []; near = null; danger = 0; snow = null; work = null; P.glue = 0; me.getObjectByName('rider')?.removeFromParent();
-  L = MAPS[name](B, G); L.name = name; B.finish(); surf.enter(B.fams); nowShowing(scene); onlyFor(name); surf.bake([...B.fams]); for (const l of B.lights) l.intensity *= L.lamps ?? 1;
+  L = MAPS[name](B, G); L.name = name; B.finish(); surf.enter(B.fams); nowShowing(scene); onlyFor(name); surf.bake([...B.fams]); surf.ready([...B.fams]).then(() => surf.bake([...B.fams])); for (const l of B.lights) l.intensity *= L.lamps ?? 1;
   scene.background = new THREE.Color(L.bg); scene.fog = new THREE.Fog(L.bg, L.fog[0], L.fog[1]); scene.environment = envTex; scene.environmentIntensity = L.env;
   scene.add(new THREE.HemisphereLight(L.hemi[0], L.hemi[1], L.hemi[2]));
   sun = new THREE.DirectionalLight(L.sun[0], L.sun[1]); sun.castShadow = true; sun.shadow.mapSize.setScalar(TIERS[tier].shadow); const c = sun.shadow.camera; c.left = c.bottom = -SH; c.right = c.top = SH; c.near = 1; c.far = 170; sun.shadow.bias = -.0005; sun.shadow.normalBias = .04; scene.add(sun, sun.target); air = motes(glowTex); scene.add(air);
@@ -122,8 +121,8 @@ let loading = false;
 function go(name, from, quiet) {
   if (loading) return; loading = true; $('fade').style.opacity = 1; sfx('door'); const back = mode === 'play' || mode === 'talk' ? 'play' : mode; if (mode === 'play') mode = 'load';
   setTimeout(async () => {
-    await Promise.all([need(name), name === 'apartment' && S.flags.friday === 1 && need('friday')]); S.map = name; build(name, from); if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); resetUpstairs(); mode = back === 'load' ? 'play' : back; hud(); save(); last = performance.now();
-    $('fade').style.opacity = 0; loading = false; const pl = $('place'); pl.children[0].textContent = L.title; pl.children[1].textContent = L.sub; pl.classList.add('on'); setTimeout(() => pl.classList.remove('on'), 2600);
+    const slow = setTimeout(() => { $('fade').textContent = 'Scurrying over…'; }, 900); await Promise.all([need(name), surf.ready(surfacesOf(name)), name === 'apartment' && S.flags.friday === 1 && need('friday')]); clearTimeout(slow); S.map = name; build(name, from); $('view').style.opacity = 1; if (name !== 'burrow' || !quiet) { S.flags['seen_' + name] = 1; } setMood(L.music); resetUpstairs(); mode = back === 'load' ? 'play' : back; hud(); save(); last = performance.now();
+    $('fade').style.opacity = 0; $('fade').textContent = ''; loading = false; fetchNext(name, surf.wait); const pl = $('place'); pl.children[0].textContent = L.title; pl.children[1].textContent = L.sub; pl.classList.add('on'); setTimeout(() => pl.classList.remove('on'), 2600);
   }, 460);
 }
 
@@ -379,11 +378,14 @@ function begin(cont) {
 }
 $('play').onclick = () => begin(null); $('cont').onclick = () => begin(saved);
 async function boot() {
+  const first = surf.ready(surfacesOf('burrow')); // all a new game needs: it starts in the burrow
   stockSounds();
   try { await Promise.race([Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('16px Figtree')]), new Promise(r => setTimeout(r, 2500))]); } catch { }
   $('sens').value = pref.sens; $('qual').value = pref.qual; mute(pref.mute); setView(pref.view); $(pref.view === 1 ? 'v1' : 'v3').checked = true; if (isTouch) document.body.classList.add('t'); applyQual();
-  await Promise.all([surf.ready(LAYERS), need('apartment')]);
-  build('apartment'); P.x = -40.5; P.z = -33.2; P.y = 11.05; hud(); $('fade').style.opacity = 0; window.__ready = true; $('play').disabled = false; $('play').textContent = saved ? 'New game' : 'Start as Pip'; $('cont').hidden = !saved; requestAnimationFrame(frame); fetchRest();
+  await first; hud(); window.__ready = true; $('play').disabled = false; $('play').textContent = saved ? 'New game' : 'Start as Pip'; $('cont').hidden = !saved; requestAnimationFrame(frame);
+  // 4B behind the title is the largest place, so it comes in when it's ready, unless Pip has already set off
+  await Promise.all([need('apartment'), surf.ready(surfacesOf('apartment'))]); if (mode !== 'title') return;
+  build('apartment'); P.x = -40.5; P.z = -33.2; P.y = 11.05; $('view').style.opacity = 1;
 }
 window.claude?.hot?.snapshot?.(() => ({ save: mode === 'title' ? saved : S }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(d => { if (d?.save) saved = d.save; boot(); }); else boot();

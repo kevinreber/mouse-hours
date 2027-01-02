@@ -2,6 +2,7 @@
 // need(map) must finish before a map is built; after that prop() and body() answer at once.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { wear } from './look.js';
 import { packLater, texturesOf } from './pack.js';
@@ -16,8 +17,15 @@ const NEED = {
   friday: ['people/jacket'], // extra for 4B on pest control night
   bodega: ['models/stool.bar-metal', 'models/plant.table'],
 };
-const got = {}, wait = {};
-const gl = new GLTFLoader();
+// The surfaces each place is built with. One missing here still arrives, but a moment after the place opens.
+const SURF = {
+  burrow: 'grain fabric metal card', apartment: 'plaster tile wood metal marble fabric grain subtile rug', street: 'asphalt concrete brick metal grain bark fabric card snow', alley: 'asphalt brick concrete metal fabric grain card snow',
+  park: 'grass concrete metal bark snow grain fabric', subway: 'concrete subtile asphalt grain metal fabric card', bodega: 'plaster tile metal grain card fabric',
+};
+export const surfacesOf = map => SURF[map].split(' ');
+const DOORS = { burrow: ['apartment', 'street'], apartment: ['burrow'], street: ['alley', 'park', 'subway', 'bodega', 'burrow'], alley: ['street'], park: ['street'], subway: ['street'], bodega: ['street'] }; // where Pip can go next
+const got = {}, wait = {}, early = new Set();
+const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // tools/models/squeeze.mjs packs the shapes
 gl.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'plain-images' }; }); // <img> works in places where fetching a blob is blocked
 
 function load(name) {
@@ -31,8 +39,12 @@ function load(name) {
   }).catch(e => { console.warn('Could not load', name, e); delete wait[name]; });
 }
 export const need = map => Promise.all((NEED[map] || []).map(load));
-// Download the other places' models ahead of time, without opening them.
-export const fetchRest = async () => { for (const m in NEED) for (const n of NEED[m]) if (!wait[n]) await fetch(`assets/${n}.glb`).then(r => r.arrayBuffer()).catch(() => { }); };
+// Download what the places next door need, without opening it, one file at a time so it never holds up what is on screen.
+export async function fetchNext(map, have) { // have: surfaces already here
+  for (const m of DOORS[map]) for (const f of [...surfacesOf(m).filter(n => !have[n]).flatMap(n => [`surfaces/${n}.1k.webp`, `surfaces/${n}.1k.json`]), ...NEED[m].filter(n => !wait[n]).map(n => n + '.glb')]) {
+    if (early.has(f)) continue; early.add(f); await fetch('assets/' + f, { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => early.delete(f));
+  }
+}
 // Shrink the textures of the models this place uses, and let go of every other model. They open again, from the browser's own store, when needed.
 export function onlyFor(map) {
   for (const n in got) {
