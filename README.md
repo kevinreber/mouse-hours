@@ -40,6 +40,7 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/items.js` | Food, shinies and quest objects |
 | `js/core.js` | Map builder and physics |
 | `js/surface.js` | The material every wall, floor and road uses: depth, self-shadowing, anti-tiling, fine grain |
+| `js/pace.js` | Lowers the picture's resolution while frames are slow, and raises it again |
 | `js/motion.js` | Where each moving thing was a frame ago, so joined frames stay sharp on walkers, animals and cars |
 | `js/vt.js` | Streams 4K surfaces: rebuilds only the tiles on screen from their neural files |
 | `js/visible.js` | Finds what can be seen, skips what can't, coarser shapes far away, and kept shadows |
@@ -54,7 +55,9 @@ One unit is about 8 cm.
 
 ## The look
 
-The light in each place is set at the bottom of its function in `js/maps.js`: `sun` is the one hard light, `hemi`, `env` and `lamps` fill the shade, and `look` holds exposure (`ex`), how far Pip's eyes adjust in the dark (`dark`), dust in the light (`dust`) and colour strength (`sat`). The quality levels are in `TIERS` in `js/look.js`. Low turns off everything there except the lighting; Auto starts at High (Medium on phones) and steps down if the game runs slowly.
+The light in each place is set at the bottom of its function in `js/maps.js`: `sun` is the one hard light, `hemi`, `env` and `lamps` fill the shade, and `look` holds exposure (`ex`), how far Pip's eyes adjust in the dark (`dark`), dust in the light (`dust`) and colour strength (`sat`). The quality levels are in `TIERS` in `js/look.js`. Low turns off everything there except the lighting; Auto starts at High (Medium on phones) and goes down to Medium if the game stays far too slow.
+
+At every level, `js/pace.js` watches the frame rate. About a second after it falls below 54 frames a second, the game draws fewer pixels, and it sharpens again a little at a time once there is room. `least` in `TIERS` is how far each level may go. If fewer pixels don't help, as when a browser is held at 30 frames a second, it goes back to full sharpness. `node bench/pace.mjs` checks these rules.
 
 To add a surface, add its scan to `tools/surfaces/scan.py` (or generate it in `surf.py`), run `tools/surfaces/build.sh`, and add its name to `LAYERS` in `js/vt.js` and its size and relief to `FAMILY` in `js/surface.js`.
 
