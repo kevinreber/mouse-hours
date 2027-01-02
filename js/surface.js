@@ -7,8 +7,8 @@ import { LAYERS, VT_GLSL, Surfaces } from './vt.js';
 // mix: 1 scatters random patches (loose materials), 2 slides whole rows sideways (planks, brick courses), 0 leaves the pattern alone.
 const F = (size, depth, rough, metal, amt, mix = 0, row = 0) => ({ size, depth, rough, metal, amt, mix, row });
 export const FAMILY = {
-  wood: F(14, .05, 1, 0, .5, 2, .1625), grain: F(12, .025, 1, 0, .5, 2, .3125), tile: F(14, .07, 1, 0, .5), subtile: F(12, .07, 1, 0, .6), brick: F(12.5, .13, 1, 0, .55, 2, .0), concrete: F(24, .07, 1, 0, .5), asphalt: F(13, .1, 1, 0, .5, 1), grass: F(18, .34, 1, 0, .5, 1),
-  snow: F(20, .2, 1, 0, .3, 1), plaster: F(25, .05, 1, 0, .5, 1), fabric: F(5, .03, 1, 0, .5, 1), marble: F(10, .012, 1, 0, .4), card: F(6, .03, 1, 0, .7), bark: F(14, .55, 1, 0, .6, 0), rug: F(16, .11, 1, 0, .4), metal: F(6, .004, .76, .75, .6, 1),
+  wood: F(14, .05, 1, 0, .5, 2, .1604), grain: F(12, .025, 1, 0, .5, 2, .3091), tile: F(14, .07, 1, 0, .5), subtile: F(12, .07, 1, 0, .6), brick: F(12.5, .13, 1, 0, .55, 2, .9958), concrete: F(24, .07, 1, 0, .5), asphalt: F(13, .1, 1, 0, .5, 1), grass: F(18, .34, 1, 0, .5, 1),
+  snow: F(20, .2, 1, 0, .3, 1), plaster: F(25, .05, 1, 0, .5, 1), fabric: F(5, .03, 1, 0, .5, 1), marble: F(20, .012, 1, 0, .4), card: F(6, .03, 1, 0, .7), bark: F(14, .55, 1, 0, .6, 0), rug: F(16, .11, 1, 0, .4), metal: F(6, .004, .76, .75, .6, 1),
   matte: F(1, 0, .9, 0, .8), satin: F(1, 0, .5, .05, .7), gloss: F(1, 0, .22, .05, .4),
 };
 export const ORDER = [...LAYERS, 'matte', 'satin', 'gloss'];

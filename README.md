@@ -50,7 +50,7 @@ One unit is about 8 cm.
 
 The light in each place is set at the bottom of its function in `js/maps.js`: `sun` is the one hard light, `hemi`, `env` and `lamps` fill the shade, and `look` holds exposure (`ex`), how far Pip's eyes adjust in the dark (`dark`), dust in the light (`dust`) and colour strength (`sat`). The quality levels are in `TIERS` in `js/look.js`. Low turns off everything there except the lighting; Auto starts at High (Medium on phones) and steps down if the game runs slowly.
 
-To add a surface, write it in `tools/surfaces/surf.py`, run `tools/surfaces/build.sh`, and add its name to `LAYERS` in `js/vt.js` and its size and relief to `FAMILY` in `js/surface.js`.
+To add a surface, add its scan to `tools/surfaces/scan.py` (or generate it in `surf.py`), run `tools/surfaces/build.sh`, and add its name to `LAYERS` in `js/vt.js` and its size and relief to `FAMILY` in `js/surface.js`.
 
 Every surface is a 4096 x 4096 set of colour, normal, roughness, occlusion and height, stored as small feature grids and a tiny neural network (about 1 to 1.7 MB instead of 134 MB). A small visibility buffer records which object and which 128-pixel surface tile each part of the screen needs. The graphics card runs the network for just those tiles and keeps them in a fixed-size pool, so memory doesn't grow with the number of surfaces.
 

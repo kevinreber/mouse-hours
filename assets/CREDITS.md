@@ -30,7 +30,7 @@ Taken from the CC0 npm package `fitout-assets` 1.2.0, then simplified and packed
 
 ## Surfaces: Poly Haven and ambientCG
 
-Every file in `surfaces/` is a 4096 x 4096 material (colour, normal, roughness, occlusion, height) built by `tools/surfaces`. The scans below are 512 to 2048 pixels wide, so large shapes and colour come from the scan and the finest grain is generated in the same pattern. `asphalt`, `rug`, `card`, `subtile` and `marble` are generated in full.
+Every file in `surfaces/` is a 4096 x 4096 material (colour, normal, roughness, occlusion, height), compressed by `tools/surfaces`. These thirteen come from real 4K scans:
 
 | Surface | Author | Scan |
 |---|---|---|
@@ -38,14 +38,19 @@ Every file in `surfaces/` is a 4096 x 4096 material (colour, normal, roughness, 
 | grain | Dimitrios Savva | https://polyhaven.com/a/oak_wood_planks |
 | tile | Charlotte Baglioni | https://polyhaven.com/a/interior_tiles |
 | brick | Rob Tuytel | https://polyhaven.com/a/large_red_bricks |
-| plaster, concrete | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
+| plaster | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
 | fabric | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen |
+| marble (terrazzo) | Poly Haven | https://polyhaven.com/a/terrazzo_tiles |
 | bark | Poly Haven | https://polyhaven.com/a/bark_brown_02 |
-| grass (soil colour) | Poly Haven | https://polyhaven.com/a/forrest_ground_03 |
+| asphalt | Poly Haven | https://polyhaven.com/a/asphalt_02 |
+| concrete | Poly Haven | https://polyhaven.com/a/concrete_floor_02 |
 | snow | ambientCG | https://ambientcg.com/a/Snow004 |
 | metal | ambientCG | https://ambientcg.com/a/Metal009 |
+| card | ambientCG | https://ambientcg.com/a/Cardboard004 |
 
-The last four were taken from the npm package `aframe-enviropacks`. ambientCG's scans are CC0 too (https://docs.ambientcg.com/license/).
+Colours are matched to the game's lighting, and the joints between pavement slabs were added to `concrete`. No free scan fitted the other three, so their shape and grain are generated: `subtile` (the station's wall tile), `rug` and `grass`, whose soil is https://polyhaven.com/a/forrest_ground_03 (Poly Haven).
+
+ambientCG's scans are CC0 too (https://docs.ambientcg.com/license/).
 
 ## People: MakeHuman (http://www.makehumancommunity.org)
 
