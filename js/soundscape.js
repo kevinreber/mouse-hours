@@ -82,7 +82,7 @@ export function soundscape({ L, W, P, mode, hunters, room }, dt) {
 }
 // The rails sing first, then the tunnel fills, then it is on top of you. T.t counts down to when it comes out of the tunnel.
 function train(T, P, moving) {
-  const x = T.run ? T.x : -T.dir * (260 + Math.max(0, T.t) * 125), coming = T.warn || T.run, ax = Math.abs(P.x - x), d = Math.hypot(Math.max(0, ax - 50), P.z, P.y - T.F), side = { x: x + clamp(P.x - x, -50, 50), y: T.F + 3, z: 0 }, h = heard(side, 900, false), toward = T.run ? clamp((P.x - x) * T.dir / 70, -1, 1) : 1;
+  const half = T.half || 50, start = T.half ? half + 160 : 260, x = T.run ? T.x : -T.dir * (start + Math.max(0, T.t) * 125), coming = T.warn || T.run, ax = Math.abs(P.x - x), d = Math.hypot(Math.max(0, ax - half), P.z, P.y - T.F), side = { x: x + clamp(P.x - x, -half, half), y: T.F + 3, z: 0 }, h = heard(side, 900, false), toward = T.run ? clamp((P.x - x) * T.dir / (half + 20), -1, 1) : 1;
   on(['l_train', 'T']).set(moving && coming ? 2.6 * Math.exp(-d / 105) : 0, h.pan, lerp(260, 12000, Math.exp(-d / 90)), 1.02 + .07 * toward, .1); on(['l_rails', 'T']).set(moving && coming ? .2 * Math.exp(-d / 330) * (P.y < -4 ? 1.5 : .8) : 0, h.pan * .6, 9000, 1 + .05 * toward, .25);
   if (!moving) return; if (T.warn && !T.told) { T.told = 1; play('trainhorn', { v: .28, p: { x: -T.dir * 190, y: -5, z: 0 }, far: 420, wall: false, cut: 1300, wet: 1.6 }); } if (!coming) T.told = 0;
   if (!coming && T.t < 13 && T.t > 12 && toldTrain !== T.dir) { toldTrain = T.dir; play('chime', { v: .22, wet: 1.5, cut: 3800 }); say('The next downtown train is now arriving. Please stand away from the platform edge.', { pitch: 128, size: 1.12, pace: .14 }, { v: .2, wet: 2, cut: 2600, delay: 1.9 }); }
