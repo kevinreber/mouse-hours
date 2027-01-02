@@ -42,7 +42,11 @@ export function mat(fam) {
 const glowTex = canvasTex(128, 128, g => { const a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(.25, 'rgba(255,255,255,.42)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); }, false);
 export function halo(color, size, opacity = .6) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
-  s.scale.setScalar(size); return s;
+  // fades away as the camera comes close, so that it never fills the whole picture
+  s.material.onBeforeCompile = m => {
+    m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvNear = smoothstep(.1, .5, length(modelViewMatrix[3].xyz) / length(modelMatrix[0].xyz));');
+    m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vNear;'); };
+  s.material.customProgramCacheKey = () => 'halo'; s.scale.setScalar(size); return s;
 }
 export { glowTex };
 
