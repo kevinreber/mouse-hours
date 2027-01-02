@@ -53,11 +53,14 @@ export function prop(scene, name, x, y, z, { ry = 0, fit, k = 1, tint } = {}) {
 
 /* ---------- people ---------- */
 const mix = (a, b, k) => a + (b - a) * k, V = (x, y, z) => new THREE.Vector3(x, y, z), X = V(1, 0, 0), Z = V(0, 0, 1), Q = () => new THREE.Quaternion(), qa = Q(), qb = Q(), va = V(0, 0, 0);
+// Where the giant's closed hands hold his broom and phone, in each wrist's own space: a point, the way the object runs, and the way the palm faces.
+// tools/hands/grip.py closed the hands and printed these. ahead is the way the open hand points.
+export const GRIP = [{ at: V(-0.121, -0.899, 0.653), along: V(0.615, 0.407, 0.675), palm: V(0.686, -0.699, -0.203), ahead: V(-.718, -.696, -.028) }, { at: V(-0.059, -0.685, 1.108), along: V(-0.248, -0.038, 0.968), palm: V(-0.686, -0.699, -0.203), ahead: V(.718, -.696, -.028) }];
 // kind: giant, suit, jacket or woman. Bones rest unrotated, so every rotation below is about the world's axes.
 export function human(kind, { phone = false, tint, scale = 1 } = {}) {
   const g = new THREE.Group(), a = got['people/' + kind], b = {};
   const legs = [-1, 1].map(s => ({ s, position: { x: s * 1.2 }, rotation: { x: 0 }, userData: { k: { rotation: { x: 0 } } } }));
-  const act = { crouch: 0, stomp: 0, lift: 0, bend: 0, broom: null, hands: null, legX: -1.2 }; g.userData = { legs, act, top: 24, anim() { } }; if (!a) return g;
+  const act = { fores: null, lens: null, crouch: 0, stomp: 0, lift: 0, bend: 0, broom: null, hands: null, legX: -1.2 }; g.userData = { legs, act, top: 24, anim() { } }; if (!a) return g;
   const o = clone(a.s); g.add(o); g.scale.setScalar(scale);
   o.traverse(m => { if (m.isBone) b[m.name] = m; if (m.isMesh) { m.userData.keep = true; if (tint && /suit/.test(m.material.name)) { m.material = m.material.clone(); m.material.color.set(tint); } } });
   const side = s => s > 0 ? '_L' : '_R', rootY = b.root.position.y, rootZ = b.root.position.z;
@@ -66,11 +69,12 @@ export function human(kind, { phone = false, tint, scale = 1 } = {}) {
     const d = l.lo.position.clone().add(l.ft.position); l.in = Math.atan2(d.x, -d.y) - l.s * .02; l.A = l.lo.position.length(); l.B = l.ft.position.length(); // legs rest apart: bring them under the hips
     l.u0 = l.fore.position.clone().normalize(); l.f0 = l.hand.position.clone().normalize(); l.position.x = l.up.position.x; l.sole = rootY + l.up.position.y + l.lo.position.y + l.ft.position.y;
   }
-  act.hands = legs.map(l => l.hand); act.legX = legs[0].position.x;
+  act.hands = legs.map(l => l.hand); act.fores = legs.map(l => l.fore); act.legX = legs[0].position.x;
   const aim = (l, up, fore) => { qa.setFromUnitVectors(l.u0, up.normalize()); l.arm.quaternion.copy(qa); qb.setFromUnitVectors(l.f0, fore.normalize()); l.fore.quaternion.copy(qa).invert().multiply(qb); };
   if (phone) {
     const l = legs[1], p = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(.95, 1.95, .12), new THREE.MeshStandardMaterial({ color: '#101114', roughness: .25 })), scr = new THREE.Mesh(new THREE.PlaneGeometry(.86, 1.82), new THREE.MeshBasicMaterial({ color: '#cfe6ff' })); scr.position.z = -.065; scr.rotation.y = Math.PI; p.add(body, scr); body.castShadow = true;
-    l.pose = [V(.2, -.86, .42), V(-.42, .42, .8)]; aim(l, l.pose[0].clone(), l.pose[1].clone()); l.hand.add(p); p.position.copy(l.f0).multiplyScalar(1.5).add(va.set(0, .1, 0).applyQuaternion(qb.clone().invert())); p.quaternion.copy(qb).invert().multiply(Q().setFromEuler(new THREE.Euler(-.5, 0, 0)));
+    l.pose = [V(.2, -.86, .42), V(-.42, .42, .8)]; aim(l, l.pose[0].clone(), l.pose[1].clone()); l.hand.add(p); const G = GRIP[1], z = G.palm.clone().negate(), y = G.along.clone().addScaledVector(z, -G.along.dot(z)).normalize(); p.position.copy(G.at); p.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); // the screen faces the palm, the light shines out of the back
+    const lens = act.lens = new THREE.Mesh(new THREE.CircleGeometry(.09, 16), new THREE.MeshBasicMaterial({ color: '#f4f9ff' })); lens.position.set(-.28, .8, .066); p.add(lens);
   }
   let walk = null;
   g.userData.anim = (t, sp = 0, dt = 0, ph = 0) => {
@@ -83,7 +87,7 @@ export function human(kind, { phone = false, tint, scale = 1 } = {}) {
       l.up.quaternion.setFromAxisAngle(X, hip).multiply(qa.setFromAxisAngle(Z, -l.in)); l.lo.quaternion.setFromAxisAngle(X, knee);
       let pitch = (hip + knee) * (c > 0 ? .3 : s < 0 ? .4 : .1); if (st) pitch = mix(pitch, back ? -.3 * act.lift : .3 * (1 - act.lift), st); if (cr) pitch = mix(pitch, 2.7, cr); l.ft.quaternion.setFromAxisAngle(Z, l.in).multiply(qa.setFromAxisAngle(X, pitch - hip - knee));
       low = Math.min(low, l.up.position.y - l.A * Math.cos(hip) - l.B * Math.cos(hip + knee) - l.sole * Math.cos(pitch) - Math.max(2.4 * Math.sin(pitch), -.75 * Math.sin(pitch))); // lowest point of either shoe
-      if (act.broom) aim(l, level(back ? act.broom[0].clone() : V(.25 + cr * .2, -.72 + cr * .1, .64 + cr * .16)), level(back ? act.broom[1].clone() : V(-.12, -.05 - cr * .1, .99))); // broom in one hand, phone light held out in the other
+      if (act.broom) aim(l, level(back ? act.broom[0].clone() : V(.25 + cr * .2, -.72 + cr * .1, .64 + cr * .16)), level(back ? act.broom[1].clone() : V(-.12, .45 - cr * .8, .88))); // broom in one hand, phone light held out in the other
       else if (l.pose) aim(l, va.copy(l.pose[0]).clone(), l.pose[1].clone());
       else { const f = -s * (.38 + run * .3) * k + .04, e = .22 + .16 * k + run * .9 + Math.max(0, -s) * .2 * k; aim(l, V(l.s * .17, -Math.cos(f), Math.sin(f)), V(l.s * .02, -Math.cos(f + e), Math.sin(f + e))); }
     }

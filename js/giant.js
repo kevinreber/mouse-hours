@@ -2,10 +2,20 @@
 // main.js decides what he knows (patrol, chase, search); this file decides what he does about it.
 import { THREE, clamp, lerp, damp, angDiff, halo, glowTex } from './core.js';
 import { covered } from './shade.js';
+import { GRIP } from './assets.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), v1 = V(), v2 = V(), ease = k => k * k * (3 - 2 * k);
 const REACH = 14, ANGLE = .42, RANGE = 46; // broom length from the shoulder, half-width of the beam, how far the light carries
-const ARM = { low: [V(-.55, -.6, .6), V(.1, -.2, .97)], carry: [V(-.32, -.9, .2), V(-.12, -.62, .78)], up: [V(-.35, .75, .56), V(.12, .9, -.4)], down: [V(-.12, -.8, .58), V(.05, -.6, .8)] };
+const ARM = { low: [V(-.95, -.3, .2), V(.6, -.3, .74)], carry: [V(-.3, -.95, .1), V(-.08, -.25, .96)], up: [V(-.35, .75, .56), V(.05, .8, .6)], down: [V(-.12, -.9, .42), V(.03, -.25, .97)] }; // upper arm, forearm
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
+// Turn a wrist so that direction a in the hand points along A in the room, and b as nearly as it can along B.
+// Most of the twist goes into the forearm, as it does in a real arm.
+function turnHand(hand, fore, a, b, A, B) {
+  const basis = (m, p, q) => { const x = p.clone().normalize(), y = q.clone().addScaledVector(x, -q.dot(x)).normalize(); return m.makeBasis(x, y, x.clone().cross(y)); };
+  q1.setFromRotationMatrix(basis(m1, A, B).multiply(basis(m2, a, b).transpose())); fore.getWorldQuaternion(q2).invert().multiply(q1); // q2: the hand as the forearm sees it
+  const f = hand.position.clone().normalize(), k = f.x * q2.x + f.y * q2.y + f.z * q2.z; q3.set(f.x * k, f.y * k, f.z * k, q2.w).normalize(); if (q3.w < 0) q3.set(-q3.x, -q3.y, -q3.z, -q3.w);
+  q1.identity().slerp(q3, .7); fore.quaternion.multiply(q1); hand.quaternion.copy(q1.invert()).multiply(q2); fore.updateMatrixWorld(true);
+}
 
 function makeBroom() {
   const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: '#8a5f38', roughness: .7 }), red = new THREE.MeshStandardMaterial({ color: '#7a1f1a', roughness: .5 }), straw = new THREE.MeshStandardMaterial({ color: '#8f6c38', roughness: 1 });
@@ -98,12 +108,15 @@ export class Giant {
     this.torch.intensity = lerp(260, 80, A.crouch); this.torch.position.copy(this.from); this.torch.target.position.copy(this.aim); this.beam.position.copy(this.from); this.beam.lookAt(this.aim); this.glare.position.copy(this.from).addScaledVector(this.dir, .3);
     this.dust = this.dust.filter(q => { const u = q.userData; u.k += dt * 1.5; if (u.k >= 1) { this.scene.remove(q); q.material.dispose(); return false; } q.position.x += Math.sin(u.a) * u.s * (1 - u.k) * dt; q.position.z += Math.cos(u.a) * u.s * (1 - u.k) * dt; q.position.y += dt * .8; q.scale.setScalar(1.4 + u.k * 3); q.material.opacity = .2 * (1 - u.k); return true; });
   }
-  pose(turn, dt) { // put the broom in one hand and the light in the other
-    const { hands } = this.act, h = this.h, m = this.move, b = this.broom; if (!hands) return; h.mesh.updateMatrixWorld(true);
-    hands[1].getWorldPosition(this.from); this.from.y += 1; hands[0].getWorldPosition(v1); b.position.copy(v1);
-    const floor = m?.kind === 'slam' ? m.y : h.y, reach = a => Math.asin(clamp(-(v1.y - floor - .45) / a, -1, 1)); let p = -1.2, rate = 8;
-    if (m?.kind === 'slam') { p = m.k < .8 ? 1.7 : m.k < 1.4 ? reach(13) : -1.2; rate = m.k < .8 ? 7 : m.k < 1.4 ? 30 : 6; } else if (m?.kind === 'sweep' || this.crouch > .5) p = reach(8.4);
+  pose(turn, dt) { // the hands turn to suit what they hold: the broom lies in one fist, the phone faces where its light goes
+    const { hands, fores, lens } = this.act, h = this.h, m = this.move, b = this.broom; if (!hands) return; h.mesh.updateMatrixWorld(true);
+    hands[0].getWorldPosition(v1); const floor = m?.kind === 'slam' ? m.y : h.y, reach = a => Math.asin(clamp(-(v1.y - floor - .45) / a, -1, 1)); let p = -1.2, rate = 8;
+    if (m?.kind === 'slam') { p = m.k < .8 ? 2.5 : m.k < 1.4 ? reach(13) : -1.2; rate = m.k < .8 ? 7 : m.k < 1.4 ? 30 : 6; } else if (m?.kind === 'sweep' || this.crouch > .5) p = reach(8.4);
     this.pitch = damp(this.pitch, p, rate, dt); if (this.pitch < 0) this.pitch = Math.max(this.pitch, reach(13.4 - 5 * this.crouch));
-    const y = h.yaw + turn; v2.set(Math.sin(y) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(y) * Math.cos(this.pitch)).add(v1); v1.subVectors(v2, v1).multiplyScalar(-5 * this.crouch); b.position.add(v1); v2.add(v1); b.up.set(-Math.sin(y) * Math.sin(this.pitch), Math.cos(this.pitch), -Math.cos(y) * Math.sin(this.pitch)); b.lookAt(v2);
+    const y = h.yaw + turn, c = Math.cos(this.pitch), s = Math.sin(this.pitch), way = V(Math.sin(y) * c, s, Math.cos(y) * c), arm = i => hands[i].getWorldPosition(V()).sub(fores[i].getWorldPosition(v2));
+    turnHand(hands[0], fores[0], GRIP[0].along, GRIP[0].ahead, way, arm(0)); hands[0].localToWorld(b.position.copy(GRIP[0].at)).addScaledVector(way, -5 * this.crouch);
+    b.up.set(-Math.sin(y) * s, c, -Math.cos(y) * s); b.lookAt(v2.copy(b.position).add(way));
+    turnHand(hands[1], fores[1], v1.copy(GRIP[1].palm).negate(), GRIP[1].along, this.dir, v2.set(Math.cos(h.yaw) * this.crouch, 1, -Math.sin(h.yaw) * this.crouch)); // tipped over when he is down low, to get the light under things
+    lens.getWorldPosition(this.from);
   }
 }
