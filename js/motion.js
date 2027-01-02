@@ -4,9 +4,9 @@ import * as THREE from 'three';
 const U = v => ({ value: v }), LAYER = 7, empty = new THREE.DataTexture(new Float32Array(16 * 4), 4, 4, THREE.RGBAFormat, THREE.FloatType); empty.needsUpdate = true;
 export class Motion {
   constructor() {
-    this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.n = 0; this.was = new WeakMap(); this.bones = new WeakMap(); this.count = 0; this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(LAYER); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.at = new THREE.Vector2();
+    this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.n = 0; this.was = new WeakMap(); this.bones = new WeakMap(); this.count = 0; this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(LAYER); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.at = new THREE.Vector2();
     // xy: how far it moved on screen, z: how far away it was, 0 where nothing moved
-    this.m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uPrev: U(new THREE.Matrix4()), tPrev: U(empty), A: U(new THREE.Matrix4()), B: U(new THREE.Matrix4()), tD: U(null), nf: U(new THREE.Vector2()) },
+    this.m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, toneMapped: false, uniforms: { uPrev: U(new THREE.Matrix4()), tPrev: U(empty), A: U(new THREE.Matrix4()), B: U(new THREE.Matrix4()), tD: U(null), nf: U(new THREE.Vector2()) },
       vertexShader: `#include <common>
         #include <skinning_pars_vertex>
         attribute vec4 aMat; uniform mat4 uPrev, A, B; uniform highp sampler2D tPrev; out vec4 a, b; out float zz, fur;
@@ -29,7 +29,7 @@ export class Motion {
           #endif
           a = A * modelMatrix * w; b = B * uPrev * o; zz = -mvPosition.z; }`,
       fragmentShader: `uniform highp sampler2D tD; uniform vec2 nf; in vec4 a, b; in float zz, fur; out vec4 o;
-        void main(){ float d = texelFetch(tD, ivec2(gl_FragCoord.xy), 0).x, z = nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); if (abs(z - zz) > .12 + fur * 4. + z * .015) discard; // something else is in front, or only air between the hairs
+        void main(){ float d = texelFetch(tD, ivec2(gl_FragCoord.xy), 0).x, z = nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); if (abs(z - zz) > .08 + fur * 4. + z * .008) discard; // something else is in front, or only air between the hairs
           o = vec4((a.xy / a.w - b.xy / max(b.w, 1e-3)) * .5, max(b.w, 1e-3), 1.); }` });
     this.m.userData.shared = true;
   }

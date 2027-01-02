@@ -49,11 +49,11 @@ export class Visible {
     for (const o of this.list) { const d = o.userData; if (seen.has(d.vid)) d.seen = P; else if (d.seen > P || !this.frustum.intersectsObject(o)) d.seen = P; } // out of view counts as seen: it must be ready when the head turns
   }
   // hide what the last buffers never showed; restore() undoes it before shadows are drawn
-  // coarser shapes for things that are small on screen: the change stays under a pixel and a half
+  // coarser shapes for things that are small on screen: the change stays under one pixel
   lod(cam, height) {
     const e = cam.position, f = height / (2 * Math.tan(cam.fov * Math.PI / 360)); let made = 0; this.coarse = 0;
     for (const o of this.all) { if (!o.visible) continue; const d = o.userData; if (d.lod === undefined) { const g = o.geometry, n = (g.index || g.attributes.position)?.count || 0; d.lod = n > 3600 && !Array.isArray(o.material) && !g.groups.length && !g.attributes.tuv ? g : null; if (d.lod && !g.boundingSphere) g.computeBoundingSphere(); } if (!d.lod) continue;
-      const b = d.lod.boundingSphere, k = o.matrixWorld.getMaxScaleOnAxis() * (o.isSkinnedMesh ? 1 : 1), r = b.radius * k * f / Math.max(.1, this.v.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(e) - b.radius * k * .5); let l = r * 2 / CELLS[2] < 1.5 ? 2 : r * 2 / CELLS[1] < 1.5 ? 1 : 0;
+      if (o.isSkinnedMesh && !o.boundingSphere) o.computeBoundingSphere(); /* a body can be far bigger on its bones than as it was stored */ const b = o.boundingSphere || d.lod.boundingSphere, k = o.matrixWorld.getMaxScaleOnAxis(), r = b.radius * k * f / Math.max(.1, this.v.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(e) - b.radius * k * .5); let l = r * 2 / CELLS[2] < 1 ? 2 : r * 2 / CELLS[1] < 1 ? 1 : 0;
       if (l) { let s = LODS.get(d.lod); if (!s) LODS.set(d.lod, s = [d.lod]); if (!s[l]) { if (made) l = 0; else { s[l] = coarser(d.lod, CELLS[l]); made++; } } this.coarse++; if (l) { o.geometry = s[l]; continue; } } o.geometry = d.lod; }
   }
   // the buffer moves a little every time, so narrow things are found too
