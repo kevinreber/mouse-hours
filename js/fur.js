@@ -2,6 +2,7 @@
 // carried by bones, and covered in fur drawn as thin layers above the skin.
 import * as THREE from 'three';
 import { det } from './look.js';
+import { frameNo } from './surface.js';
 
 const mixS = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 // distance from p to a blob: a capsule from a to b, radius r[0] to r[1], squashed by s
@@ -65,19 +66,19 @@ export class Body {
 const HASH = `
 vec3 h3(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i).x, h3(i + vec3(1,0,0)).x, f.x), mix(h3(i + vec3(0,1,0)).x, h3(i + vec3(1,1,0)).x, f.x), f.y), mix(mix(h3(i + vec3(0,0,1)).x, h3(i + vec3(1,0,1)).x, f.x), mix(h3(i + vec3(0,1,1)).x, h3(i + vec3(1,1,1)).x, f.x), f.y), f.z); }`;
+const few = { value: 1 }; // spreads fewer layers over the same depth of fur
 function coat(shell) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: shell ? THREE.FrontSide : THREE.DoubleSide });
-  if (shell) m.alphaToCoverage = true;
   m.onBeforeCompile = s => {
-    s.uniforms.uDet = det;
+    s.uniforms.uDet = det; s.uniforms.uFrame = frameNo; s.uniforms.uFew = few;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aMat; attribute vec3 aComb, aRest; varying vec4 vMat; varying vec3 vRest, vNr;
-      ${shell ? 'attribute float aShell; varying float vH, vThick;' : ''}`)
+      ${shell ? 'attribute float aShell; uniform float uFew; varying float vH, vThick;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vMat = aMat; vRest = aRest; vNr = normal;
-      ${shell ? 'vH = aShell; vThick = aMat.x * length(aRest) / max(length(position), 1e-4); transformed += (normal * .72 * aShell + aComb * (aShell * .35 + aShell * aShell * .75)) * aMat.x;' : ''}`);
+      ${shell ? 'float sh = min(aShell * uFew, 1.); vH = sh; vThick = aMat.x * length(aRest) / max(length(position), 1e-4); transformed += (normal * .72 * sh + aComb * (sh * .35 + sh * sh * .75)) * aMat.x;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMat; varying vec3 vRest, vNr; uniform float uDet; ${shell ? 'varying float vH, vThick;' : ''}` + HASH)
+      varying vec4 vMat; varying vec3 vRest, vNr; uniform float uDet, uFrame; ${shell ? 'varying float vH, vThick;' : ''}` + HASH)
       .replace('#include <color_fragment>', `#include <color_fragment>
       float lump = vn(vRest * .06) * .6 + vn(vRest * .22 + 5.) * .4;
       ${shell ? `
@@ -85,7 +86,7 @@ function coat(shell) {
       vec3 q = vRest, id = floor(q), rn = h3(id), f = fract(q) - .5 - (rn - .5) * .55; vec3 nr = normalize(vNr); f -= nr * dot(f, nr);
       float far = max(smoothstep(.18, .75, length(fwidth(q))), 1. - smoothstep(.7, 2.4, vThick)), tall = .55 + .45 * rn.x, h = vH / tall;
       float rad = mix(.62 * (1. - h * h) + .06, .75 - vH * .55, far), d = mix(length(f), .3 + rn.z * .25, far), aa = max(fwidth(d), .02);
-      float cov = h > 1. && far < .5 ? 0. : 1. - smoothstep(rad - aa, rad + aa, d); if (cov < .12) discard; diffuseColor.a = cov;
+      float cov = h > 1. && far < .5 ? 0. : 1. - smoothstep(rad - aa, rad + aa, d); if (cov < .06 + .9 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(.06711056, .00583715))))) discard;
       diffuseColor.rgb *= mix(.3, .8, vH) * mix(.82, 1.18, mix(rn.y, .5, far * .6)) * mix(.8, 1.16, lump);`
       : `
       float furry = smoothstep(.001, .004, vMat.x) * (1. - vMat.w), fine = vn(vRest * 1.3), fw = length(fwidth(vRest));
@@ -110,9 +111,9 @@ export const skinMat = coat(false), furMat = coat(true);
 export function dress(geo, bones) {
   const G = new THREE.Group(), make = (g, m) => bones ? new THREE.SkinnedMesh(g, m) : new THREE.Mesh(g, m), a = make(geo.g, skinMat); a.castShadow = a.receiveShadow = true; a.userData.keep = true; G.add(a); const list = [a];
   if (geo.f) {
-    const f = make(geo.f, furMat), c = new THREE.Vector3(), w = new THREE.Vector3(); f.receiveShadow = true; f.userData.keep = true; list.push(f); G.add(f);
-    // fewer layers far away, none on Low graphics
-    f.onBeforeRender = (R, S, cam) => { const d = c.setFromMatrixPosition(f.matrixWorld).distanceTo(w.setFromMatrixPosition(cam.matrixWorld)) / (f.matrixWorld.getMaxScaleOnAxis() * geo.g.boundingSphere.radius); geo.f.instanceCount = det.value < .5 ? 0 : geo.shells; f.visible = true; if (d > 14 && det.value > .5) geo.f.instanceCount = Math.ceil(geo.shells / 2); };
+    const f = make(geo.f, furMat), c = new THREE.Vector3(), w = new THREE.Vector3(); f.receiveShadow = true; f.userData.keep = f.userData.layerOnly = true; list.push(f); G.add(f);
+    // fewer layers the smaller it is on screen, none on Low graphics
+    f.onBeforeRender = (R, S, cam) => { const k = f.matrixWorld.getMaxScaleOnAxis() * geo.g.boundingSphere.radius, d = c.setFromMatrixPosition(f.matrixWorld).distanceTo(w.setFromMatrixPosition(cam.matrixWorld)) / k; const q = Math.max(3, Math.ceil(geo.shells * Math.min(1, 7 / d))); f.geometry.instanceCount = det.value < .5 ? 0 : q; few.value = geo.shells / q; furMat.uniformsNeedUpdate = true; };
   }
   if (!bones) return { mesh: G };
   const B = bones.map(() => new THREE.Bone()); bones.forEach(([x, y, z, p], i) => { const q = p == null ? [0, 0, 0] : bones[p]; B[i].position.set(x - q[0], y - q[1], z - q[2]); (p == null ? G : B[p]).add(B[i]); });

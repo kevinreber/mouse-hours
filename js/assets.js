@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { wear } from './look.js';
+import { packLater, texturesOf } from './pack.js';
 
 const M = 12.5; // game units per metre
 const NEED = {
@@ -15,12 +16,12 @@ const NEED = {
   friday: ['people/jacket'], // extra for 4B on pest control night
   bodega: ['models/stool.bar-metal', 'models/plant.table'],
 };
-const got = {}, wait = {}, tex = {};
+const got = {}, wait = {};
 const gl = new GLTFLoader();
 gl.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'plain-images' }; }); // <img> works in places where fetching a blob is blocked
 
 function load(name) {
-  return wait[name] ||= gl.loadAsync(`assets/${name}.glb`).then(({ scene: s }) => {
+  return wait[name] ||= gl.loadAsync(`assets/${name}.glb`).then(({ scene: s }) => { 
     const man = name.startsWith('people/'), seen = new Set();
     s.traverse(o => {
       if (!o.isMesh) return; o.userData.keep = true; o.castShadow = o.receiveShadow = true;
@@ -30,16 +31,15 @@ function load(name) {
   }).catch(e => { console.warn('Could not load', name, e); delete wait[name]; });
 }
 export const need = map => Promise.all((NEED[map] || []).map(load));
-export const fetchRest = async () => { for (const m in NEED) await need(m); };
-
-const FAMS = ['wood', 'grain', 'tile', 'brick', 'concrete', 'asphalt', 'plaster', 'fabric', 'marble', 'rug'];
-export function loadSurfaces() {
-  const L = new THREE.TextureLoader();
-  return Promise.all(FAMS.flatMap(f => ['d', 'n', 'r'].map(k => L.loadAsync(`assets/tex/${f}.${k}.webp`).then(t => {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (k === 'd') t.colorSpace = THREE.SRGBColorSpace; (tex[f] ||= {})[k] = t;
-  }).catch(e => console.warn('Could not load surface', f, k, e)))));
+// Download the other places' models ahead of time, without opening them.
+export const fetchRest = async () => { for (const m in NEED) for (const n of NEED[m]) if (!wait[n]) await fetch(`assets/${n}.glb`).then(r => r.arrayBuffer()).catch(() => { }); };
+// Shrink the textures of the models this place uses, and let go of every other model. They open again, from the browser's own store, when needed.
+export function onlyFor(map) {
+  for (const n in got) {
+    if ((NEED[map] || []).includes(n) || map === 'apartment' && NEED.friday.includes(n)) { if (!got[n].packed) { got[n].packed = true; packLater(got[n].s); } continue; }
+    const s = got[n].s; s.userData.gone = true; delete got[n]; delete wait[n]; for (const t of texturesOf(s)) t.dispose(); s.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const m of [o.material].flat()) m.dispose(); } });
+  }
 }
-export const surface = f => tex[f];
 
 // A piece of furniture standing on (x, y, z), facing ry. fit: [w, h, d] in game units, or leave out for true size.
 export function prop(scene, name, x, y, z, { ry = 0, fit, k = 1, tint } = {}) {
@@ -47,7 +47,7 @@ export function prop(scene, name, x, y, z, { ry = 0, fit, k = 1, tint } = {}) {
   const o = a.s.clone(), s = a.box.getSize(new THREE.Vector3()), c = a.box.getCenter(new THREE.Vector3()), w = new THREE.Group();
   o.position.set(-c.x, -a.box.min.y, -c.z); w.add(o); w.rotation.y = Math.PI; // the models look down -z, the game looks down +z
   fit ? w.scale.set(fit[0] / s.x, fit[1] / s.y, fit[2] / s.z) : w.scale.setScalar(M * k);
-  o.traverse(q => { if (q.isMesh) { q.userData.keep = true; if (tint) { q.material = q.material.clone(); q.material.color.set(tint); wear(q.material, { amt: .45, bump: .004 }); } } });
+  o.traverse(q => { if (q.isMesh) { q.userData.keep = true; q.userData.still = !!scene.isScene; if (tint) { q.material = q.material.clone(); q.material.color.set(tint); wear(q.material, { amt: .45, bump: .004 }); } } });
   g.add(w); g.updateMatrixWorld(true); return g;
 }
 

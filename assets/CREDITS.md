@@ -28,21 +28,29 @@ Taken from the CC0 npm package `fitout-assets` 1.2.0, then simplified and packed
 | models/stool.bar-metal.glb | Flo Tasser | https://polyhaven.com/a/metal_stool_03 |
 | models/table.coffee-rect.glb | Amin | https://polyhaven.com/a/modern_coffee_table_01 |
 
-## Surfaces: Poly Haven
+## Surfaces: Poly Haven and ambientCG
 
-Colours adjusted for the game. `asphalt` is generated, and `concrete` is generated on top of a plaster photo.
+Every file in `surfaces/` is a 4096 x 4096 material (colour, normal, roughness, occlusion, height), compressed by `tools/surfaces`. These thirteen come from real 4K scans:
 
-| File | Author | Source |
+| Surface | Author | Scan |
 |---|---|---|
-| tex/wood.* | Amal Kumar | https://polyhaven.com/a/dark_wooden_planks |
-| tex/grain.* | Dimitrios Savva | https://polyhaven.com/a/oak_wood_planks |
-| tex/tile.* | Charlotte Baglioni | https://polyhaven.com/a/interior_tiles |
-| tex/brick.* | Rob Tuytel | https://polyhaven.com/a/large_red_bricks |
-| tex/plaster.* | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
-| tex/fabric.* | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen |
-| tex/marble.* | Amal Kumar | https://polyhaven.com/a/terrazzo_tiles |
-| tex/rug.* | colormass, Rico Cilliers | https://polyhaven.com/a/poly_wool_herringbone |
-| tex/concrete.* | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
+| wood | Amal Kumar | https://polyhaven.com/a/dark_wooden_planks |
+| grain | Dimitrios Savva | https://polyhaven.com/a/oak_wood_planks |
+| tile | Charlotte Baglioni | https://polyhaven.com/a/interior_tiles |
+| brick | Rob Tuytel | https://polyhaven.com/a/large_red_bricks |
+| plaster | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
+| fabric | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen |
+| marble (terrazzo) | Poly Haven | https://polyhaven.com/a/terrazzo_tiles |
+| bark | Poly Haven | https://polyhaven.com/a/bark_brown_02 |
+| asphalt | Poly Haven | https://polyhaven.com/a/asphalt_02 |
+| concrete | Poly Haven | https://polyhaven.com/a/concrete_floor_02 |
+| snow | ambientCG | https://ambientcg.com/a/Snow004 |
+| metal | ambientCG | https://ambientcg.com/a/Metal009 |
+| card | ambientCG | https://ambientcg.com/a/Cardboard004 |
+
+Colours are matched to the game's lighting, and the joints between pavement slabs were added to `concrete`. No free scan fitted the other three, so their shape and grain are generated: `subtile` (the station's wall tile), `rug` and `grass`, whose soil is https://polyhaven.com/a/forrest_ground_03 (Poly Haven).
+
+ambientCG's scans are CC0 too (https://docs.ambientcg.com/license/).
 
 ## People: MakeHuman (http://www.makehumancommunity.org)
 
