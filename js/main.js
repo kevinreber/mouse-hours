@@ -5,6 +5,7 @@ import { MAPS } from './maps.js';
 import { need, fetchRest, onlyFor } from './assets.js';
 import { usePacker, nowShowing, packing } from './pack.js';
 import { carEnv } from './car.js';
+import { stationEnv, trainEnv } from './train.js';
 import { Picture, TIERS, motes, wear } from './look.js';
 import { makeSurfaces, setDetail, tickSurface, depthFirst } from './surface.js';
 import { LAYERS } from './vt.js';
@@ -34,7 +35,7 @@ const cam = new THREE.PerspectiveCamera(78, 1, .06, 700); let scene, envTex, sun
 { const p = new THREE.PMREMGenerator(R); envTex = p.fromScene(new RoomEnvironment(), .04, .1, 100, { size: 128 }).texture; // the same size as a room's own reflections, or every shader is built twice
   const s = new THREE.Scene(), m = (c, k, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); o.position.set(x, y, z); s.add(o); }; // a street at night, for car paint to reflect
   m('#1c2440', .8, 90, 60, 90, 0, 29, 0); m('#0c0c10', 1, 88, .5, 88, 0, 0, 0); for (const z of [-30, 30]) { m('#3a2c28', .7, 88, 26, 2, 0, 13, z); for (let i = 0; i < 9; i++) m(i % 3 ? '#ffbe6a' : '#a8c8ff', i % 2 ? 5 : 1.6, 4, 6, .5, -36 + i * 9, 6 + i * 5 % 14, z - Math.sign(z) * 1.4); } for (const x of [-26, 6, 34]) m('#ffcf8a', 26, 3, 1, 3, x, 24, 8);
-  carEnv.tex = p.fromScene(s, .01).texture; }
+  carEnv.tex = p.fromScene(s, .01).texture; trainEnv.tex = stationEnv(p); }
 $('view').addEventListener('webglcontextrestored', () => location.reload()); usePacker(R); const surf = makeSurfaces(R), pic = new Picture(R), seen_ = new Visible(R), still = new StillShadows(R); let air = null, eyes = 1;
 let px = 1; const setPx = v => { px = v; R.setPixelRatio(v); resize(); };
 function resize() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
@@ -303,11 +304,11 @@ function updateWorld(dt) {
   if (L.train) updateTrain(L.train, dt); if (hawk) updateHawk(dt); L.update?.(t, dt);
 }
 function updateTrain(T, dt) {
-  T.t -= dt; if (T.t < 3.8 && !T.warn) { T.warn = true; T.dir = -(T.dir || -1); if (P.y < -4) G.toast('TRAIN! Get in the gutter between the rails!', true); } if (T.t < 0 && !T.run) { T.run = true; T.x = -260 * T.dir; }
+  T.t -= dt; if (T.t < 3.8 && !T.warn) { T.warn = true; T.dir = -(T.dir || -1); if (P.y < -4) G.toast('TRAIN! Get in the gutter between the rails!', true); } if (T.t < 0 && !T.run) { T.run = true; T.x = -(T.half + 160) * T.dir; } T.cars.visible = T.run;
   if (!T.run) { if (T.warn) P.shake = Math.max(P.shake, .05 * (1 - T.t / 3.8)); return; }
-  T.x += T.dir * 125 * dt; T.mesh.position.x = T.x; T.mesh.rotation.y = T.dir > 0 ? 0 : Math.PI; T.light.intensity = 300; const ax = P.x - T.x, az = Math.abs(P.z); if (Math.abs(ax) < 90) P.shake = Math.max(P.shake, .16);
-  if (Math.abs(ax) < 52 && az < 11 && P.y < 12 && (az > 2.5 || P.y > T.F + 1.3)) hurt(2, P.x, P.z > 0 ? 20 : -20, 'The train does not brake for mice.', 9);
-  if (T.x * T.dir > 260) { T.run = T.warn = false; T.t = T.every; T.light.intensity = 0; T.mesh.position.x = -500; }
+  T.x += T.dir * 125 * dt; T.mesh.position.x = T.x; T.mesh.rotation.y = T.dir > 0 ? 0 : Math.PI; T.light.intensity = 900; const ax = P.x - T.x, az = Math.abs(P.z); if (Math.abs(ax) < T.half + 40) P.shake = Math.max(P.shake, .16);
+  if (Math.abs(ax) < T.half + 2 && az < (P.y > T.F + 8 ? 12.6 : 11) && P.y < 25 && (az > 2.5 || P.y > T.F + 1.3)) hurt(2, P.x, P.z > 0 ? 20 : -20, 'The train does not brake for mice.', 9);
+  if (T.x * T.dir > T.half + 160) { T.run = T.warn = false; T.t = T.every; T.light.intensity = 0; T.cars.visible = false; }
 }
 function updateHawk(dt) {
   const h = hawk, m = h.m, talkSafe = npcs.some(n => Math.hypot(n.x - P.x, n.z - P.z) < 9), cover = P.climbing || W.ray(P.x, P.y + .9, P.z, 0, 1, 0, 60) < 59 || talkSafe; m.userData.anim(t);

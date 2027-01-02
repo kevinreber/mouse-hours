@@ -1,10 +1,10 @@
 // Plays the game through fixed camera paths and measures it. See bench/README.md.
 const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
 const root = Q.get('root') || '../', frames = +(Q.get('frames') || 240), warm = +(Q.get('warm') || 90), W = +(Q.get('w') || 1920), H = +(Q.get('h') || 1080), qual = Q.get('qual') || 'high', px = +(Q.get('px') || 1);
-// place: [x, z, yaw, pitch, height above the ground]. The camera turns slowly from each one and steps forward a little.
+// place: [x, z, yaw, pitch, height above the ground, where the train stands]. The camera turns slowly from each one and steps forward a little.
 export const VIEWS = {
   apartment: [[-8, 6, 2.2, -.05], [20, -4, -1.2, .05]], street: [[0, 0, .6, .05], [-30, 8, 1.6, -.1]], alley: [[0, 4, 3, .05]],
-  park: [[0, 10, 2.6, .05]], subway: [[0, 6, 1.4, .05]], bodega: [[0, 8, 3.1, .05]], burrow: [[0, 4, 3.1, .02]],
+  park: [[0, 10, 2.6, .05]], subway: [[0, 6, 1.4, .05], [0, -30, .2, .15, 0, 5]], bodega: [[0, 8, 3.1, .05]], burrow: [[0, 4, 3.1, .02]],
 };
 const only = Q.get('maps')?.split(',');
 export async function start(shots = false) {
@@ -20,7 +20,7 @@ export async function start(shots = false) {
   w.document.getElementById('play').click(); while (g.mode !== 'play') await wait(20);
   h.auto = false; h.now = h.real(); await wait(100);
   const buf = new Uint8Array(4), tick = (dt = 1000 / 60) => { const cb = h.cb; h.cb = null; h.now += dt; cb?.(h.now); }, done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); };
-  const hold = (v, i) => { const P = g.P, a = i / 60; P.inv = 9; P.vx = P.vy = P.vz = 0; P.x = v[0] + Math.sin(v[2]) * Math.sin(a * .8) * 1.2; P.z = v[1] + Math.cos(v[2]) * Math.sin(a * .8) * 1.2; P.y = P.camY = v[4] ?? g.W().ground(v[0], v[1], 2, .3); P.yaw = v[2] + (v.still ? 0 : a * .5); P.pitch = v[3]; if (g.S) g.S.hp = 5; if (g.cam.fov < 70) g.cam.fov = 80; };
+  const hold = (v, i) => { const P = g.P, a = i / 60; P.inv = 9; P.vx = P.vy = P.vz = 0; P.x = v[0] + Math.sin(v[2]) * Math.sin(a * .8) * 1.2; P.z = v[1] + Math.cos(v[2]) * Math.sin(a * .8) * 1.2; P.y = P.camY = v[4] ?? g.W().ground(v[0], v[1], 2, .3); P.yaw = v[2] + (v.still ? 0 : a * .5); P.pitch = v[3]; if (v[5] !== undefined) Object.assign(g.L.train, { run: true, warn: true, dir: 1, t: -1, x: v[5] - 125 / 60 }); else if (g.L.train) Object.assign(g.L.train, { run: false, warn: false, t: 99 }); /* no train, so versions compare fairly */ if (g.S) g.S.hp = 5; if (g.cam.fov < 70) g.cam.fov = 80; };
   for (const name in VIEWS) {
     if (only && !only.includes(name)) continue; const m = R.maps[name] = { views: [] };
     h.auto = true; h.cb && w.requestAnimationFrame(h.cb); h.cb = null; const a = h.real(); g.go(name, 'default'); await wait(600); while (g.L?.name !== name || g.mode !== 'play') await wait(5); m.load = h.real() - a - 460; h.auto = false; h.now = 1e6 + 6e4 * Object.keys(VIEWS).indexOf(name); /* the same moment in every version */ while (shots !== 'only' && g.busy?.()) await wait(20); await wait(120); console.info(`bench ${name} ready`); // textures are packed in the background after a place opens
