@@ -100,9 +100,10 @@ const warm = () => { R.setRenderTarget(pic.tier.taa ? pic.main : null); R.compil
 // Draws everything in the place once, also what is behind Pip or hidden, into a single pixel. Cards finish building a shader
 // when it is first used, and this way that happens while the place opens and not when Pip turns round.
 function rehearse() {
-  if (!pic.tier.taa) return; const all = [], t = pic.main, both = [me, fp].filter(o => !o.visible); for (const o of both) o.visible = true; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { all.push(o); o.frustumCulled = false; } }); if (!pic.w) pic.resize();
-  t.scissorTest = true; t.scissor.set(0, 0, 1, 1); R.setRenderTarget(t); R.render(scene, cam); R.setRenderTarget(null); t.scissorTest = false; t.scissor.set(0, 0, t.width, t.height);
-  seen_.draw(cam, true); still.update('rehearse'); seen_.motion = pic.motion; pic.motion.draw(R, scene, cam, seen_.list, pic.vp, pic.vp, t.depthTexture, t.width, t.height); for (const o of all) o.frustumCulled = true; for (const o of both) o.visible = false;
+  const all = [], t = pic.tier.taa ? pic.main : null, both = [me, fp].filter(o => !o.visible); for (const o of both) o.visible = true; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { all.push(o); o.frustumCulled = false; } }); if (t && !pic.w) pic.resize();
+  if (t) { t.scissorTest = true; t.scissor.set(0, 0, 1, 1); } else { R.setScissorTest(true); R.setScissor(0, 0, 1, 1); }
+  R.setRenderTarget(t); R.render(scene, cam); R.setRenderTarget(null); if (t) { t.scissorTest = false; t.scissor.set(0, 0, t.width, t.height); } else { R.setScissorTest(false); R.setScissor(0, 0, innerWidth, innerHeight); }
+  if (t) { seen_.draw(cam, true); still.update('rehearse'); seen_.motion = pic.motion; pic.motion.draw(R, scene, cam, seen_.list, pic.vp, pic.vp, t.depthTexture, t.width, t.height); } for (const o of all) o.frustumCulled = true; for (const o of both) o.visible = false;
 }
 // What this place looks like from where Pip comes in, so shiny things reflect the room they are in and not a stand-in.
 // One of its six sides is drawn after each of the first frames, so opening a place doesn't wait for it.
