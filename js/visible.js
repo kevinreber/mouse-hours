@@ -13,6 +13,10 @@ function coarser(g, cells) {
   const out = [], c = I ? I.count : n; for (let i = 0; i < c; i += 3) { const a = to[I ? I.getX(i) : i], d = to[I ? I.getX(i + 1) : i + 1], e = to[I ? I.getX(i + 2) : i + 2]; if (a !== d && d !== e && a !== e) out.push(a, d, e); }
   const q = g.isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.morphAttributes = g.morphAttributes; q.setIndex(n < 65536 ? new THREE.BufferAttribute(new Uint16Array(out), 1) : new THREE.BufferAttribute(new Uint32Array(out), 1)); q.boundingSphere = b; q.boundingBox = g.boundingBox; if (g.isInstancedBufferGeometry) q.instanceCount = g.instanceCount; return q;
 }
+// Mostly air inside its outline (a string of lights, a railing): the small buffer can miss all of it, so it is never skipped.
+const THIN = new WeakMap(), sparse = g => {
+  let t = THIN.get(g); if (t !== undefined) return t; const p = g.attributes.position, I = g.index, n = I ? I.count : p.count, step = Math.max(1, Math.ceil(n / 30000)) * 3, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), v = (w, i) => w.fromBufferAttribute(p, I ? I.getX(i) : i); let s = 0;
+  for (let i = 0; i + 2 < n; i += step) { v(a, i); v(b, i + 1).sub(a); v(c, i + 2).sub(a); s += b.cross(c).length() / 2; } if (!g.boundingSphere) g.computeBoundingSphere(); t = s * step / 3 < g.boundingSphere.radius ** 2 * .1; THIN.set(g, t); return t; };
 const LODS = new WeakMap(), CELLS = [0, 72, 30]; // one set per mesh shape, shared by everything that uses it
 export class Visible {
   constructor(R) {
@@ -22,16 +26,16 @@ export class Visible {
   reset(scene) { for (const o of this.all) { const s = LODS.get(o.userData.lod); if (s) { for (const g of s) if (g && g !== o.userData.lod) g.dispose(); LODS.delete(o.userData.lod); } } this.scene = scene; this.epoch++; this.list = []; this.all = []; this.pass = 0; this.known = new WeakSet(); this.grab(); }
   // find new objects; transparent things and fur layers are left out of the buffer
   grab() {
-    this.scene.traverse(o => {
+    const this0 = this; this.scene.traverse(o => {
       if (!o.isMesh || this.known.has(o)) return; this.known.add(o); this.all.push(o); const m = [o.material].flat()[0], id = this.list.length + 1, d = o.userData; if (o.userData.layerOnly || m.transparent || m.depthWrite === false || m.isShaderMaterial) { o.layers.enable(0); d.skip = true; return; }
-      d.vid = id; d.seen = 1e9; this.list.push(o); const t = o.geometry.attributes.tuv ? 1 : 0, old = o.userData.hooked || o.onBeforeRender; d.hooked = old;
-      o.onBeforeRender = function (R, S, c, g, mat, grp) { if (S.overrideMaterial && mat.uniforms?.uId) { ids.value = d.vid; tiled.value = t; mat.uniformsNeedUpdate = true; } old.call(this, R, S, c, g, mat, grp); };
+      d.vid = id; d.seen = 1e9; d.thin = o.isInstancedMesh || m.isMeshBasicMaterial || sparse(o.geometry); /* plain glowing things are tiny and cost nothing */ this.list.push(o); const t = o.geometry.attributes.tuv ? 1 : 0, old = o.userData.hooked || o.onBeforeRender; d.hooked = old;
+      o.onBeforeRender = function (R, S, c, g, mat, grp) { if (S.overrideMaterial && mat.uniforms?.uId) { ids.value = d.vid; tiled.value = t; mat.uniformsNeedUpdate = true; } else if (S.overrideMaterial && mat.uniforms?.uPrev) this0.motion?.set(o, mat); old.call(this, R, S, c, g, mat, grp); };
     });
   }
   // the small picture, a little wider than the view so turning the head finds its objects ready
   draw(cam, rehearse) {
     if (!this.on || !rehearse && (this.busy || this.n++ % EVERY)) return; const R = this.R, s = R.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(8, Math.ceil(s.x / DIV)), h = Math.max(8, Math.ceil(s.y / DIV)), c = this.cam; if (this.rt.width !== w || this.rt.height !== h) { this.rt.setSize(w, h); this.buf = new Uint8Array(w * h * 4); }
-    if (this.n % 30 === 1 && !rehearse) this.grab(); this.mat ||= idMaterial(); c.copy(cam, false); c.fov = Math.min(120, cam.fov * 1.12); c.updateProjectionMatrix(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false;
+    if (this.n % 30 === 1 && !rehearse) this.grab(); this.mat ||= idMaterial(); c.copy(cam, false); c.fov = Math.min(120, cam.fov * 1.12); c.updateProjectionMatrix(); c.projectionMatrix.elements[8] += (this.pass * .618 % 1 - .5) * 2 / w; c.projectionMatrix.elements[9] += (this.pass * .755 % 1 - .5) * 2 / h; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false;
     const S = this.scene, bg = S.background, fog = S.fog, off = []; for (const o of S.children) if (o.userData.skip && o.visible) { o.visible = false; off.push(o); } this.scene.traverseVisible(o => { if ((o.userData.skip || o.isSprite || o.isPoints || o.isLine) && o.visible) off.push(o); }); for (const o of off) o.visible = false;
     const keep = [R.getRenderTarget(), R.shadowMap.autoUpdate, R.autoClear], us = this.mat.uniforms.uScale, old = us.value, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(); us.value = DIV * .9; S.background = null; S.fog = null; S.overrideMaterial = this.mat; R.shadowMap.autoUpdate = false; R.autoClear = true; R.setClearColor(0, 0);
     R.setRenderTarget(this.rt); R.render(S, c); R.setRenderTarget(keep[0]); R.shadowMap.autoUpdate = keep[1]; R.autoClear = keep[2]; R.setClearColor(cc, ca); S.overrideMaterial = null; S.background = bg; S.fog = fog; us.value = old; for (const o of off) o.visible = true;
@@ -52,9 +56,10 @@ export class Visible {
       const b = d.lod.boundingSphere, k = o.matrixWorld.getMaxScaleOnAxis() * (o.isSkinnedMesh ? 1 : 1), r = b.radius * k * f / Math.max(.1, this.v.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(e) - b.radius * k * .5); let l = r * 2 / CELLS[2] < 1.5 ? 2 : r * 2 / CELLS[1] < 1.5 ? 1 : 0;
       if (l) { let s = LODS.get(d.lod); if (!s) LODS.set(d.lod, s = [d.lod]); if (!s[l]) { if (made) l = 0; else { s[l] = coarser(d.lod, CELLS[l]); made++; } } this.coarse++; if (l) { o.geometry = s[l]; continue; } } o.geometry = d.lod; }
   }
+  // the buffer moves a little every time, so narrow things are found too
   cull(cam) {
     this.hidden = 0; if (!this.on) return; const e = cam.position;
-    for (const o of this.list) { const d = o.userData; d.hid = false; if (!o.visible || d.seen > this.pass || this.pass - d.seen < HOLD) continue; const b = o.boundingSphere || o.geometry.boundingSphere; if (!b || this.v.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(e) - b.radius * o.matrixWorld.getMaxScaleOnAxis() < NEAR) continue; d.hid = true; o.visible = false; this.hidden++; }
+    for (const o of this.list) { const d = o.userData; d.hid = false; if (!o.visible || d.thin || d.seen > this.pass || this.pass - d.seen < HOLD) continue; const b = o.boundingSphere || o.geometry.boundingSphere; if (!b || this.v.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(e) - b.radius * o.matrixWorld.getMaxScaleOnAxis() < NEAR) continue; d.hid = true; o.visible = false; this.hidden++; }
     this.scene.children.at(-1) !== this.back && this.scene.add(this.back);
   }
   restore() { for (const o of this.list) if (o.userData.hid) o.visible = true; }

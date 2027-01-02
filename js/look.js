@@ -2,6 +2,7 @@
 // Everything here is computed in shaders.
 import * as THREE from 'three';
 import { noise, NOISE_GLSL } from './surface.js';
+import { Motion } from './motion.js';
 
 /* ---------- worn surfaces ---------- */
 export const det = { value: 1 }; // 0 turns surface detail off (Low graphics)
@@ -69,7 +70,7 @@ export class Picture {
     const rt = (o = HDR) => new THREE.WebGLRenderTarget(1, 1, o);
     this.main = new THREE.WebGLRenderTarget(1, 1, { ...HDR, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
     this.ao = rt({ type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false }); this.lit = rt(); this.hist = [rt({ type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false }), rt({ type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false })]; this.b = [rt(), rt(), rt(), rt()]; this.size = new THREE.Vector2(); this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.inv = new THREE.Matrix4();
-    const D = this.main.depthTexture;
+    const D = this.main.depthTexture; this.motion = new Motion(); this.list = [];
     // r: contact shadow, g: lit dust along the ray to each pixel, b: distance
     this.mAO = pass({ tD: U(D), tS: U(null), P: U(new THREE.Matrix4()), Pi: U(new THREE.Matrix4()), Vi: U(new THREE.Matrix4()), SM: U(new THREE.Matrix4()), px: U(new THREE.Vector2()), k: U(0), hasS: U(0) }, `
       #include <packing>
@@ -104,8 +105,8 @@ export class Picture {
         gl_FragColor = vec4(min(c * mix(1., s.x, .9) + sun * s.y * dust, 64.), 1.); }`);
     // Joins this frame, drawn slightly off-centre, with the ones before it: smooth edges, full resolution from fewer pixels,
     // and steady fine detail. Old colour that no longer fits its surroundings is pulled back, so nothing leaves a trail.
-    this.mJoin = pass({ tC: U(null), tD: U(D), tH: U(null), re: U(new THREE.Matrix4()), jit: U(new THREE.Vector2()), lo: U(new THREE.Vector2()), hi: U(new THREE.Vector2()), nf: U(new THREE.Vector2()), fresh: U(1), ex: U(1) }, BAD + `
-      uniform sampler2D tC, tD, tH; uniform mat4 re; uniform vec2 jit, lo, hi, nf; uniform float fresh, ex;
+    this.mJoin = pass({ tC: U(null), tD: U(D), tH: U(null), tV: U(this.motion.rt.texture), re: U(new THREE.Matrix4()), jit: U(new THREE.Vector2()), lo: U(new THREE.Vector2()), hi: U(new THREE.Vector2()), nf: U(new THREE.Vector2()), fresh: U(1), ex: U(1) }, BAD + `
+      uniform sampler2D tC, tD, tH, tV; uniform mat4 re; uniform vec2 jit, lo, hi, nf; uniform float fresh, ex;
       vec3 enc(vec3 c){ c *= ex; c /= 1. + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(.25, .5, .25)), dot(c, vec3(.5, 0., -.5)), dot(c, vec3(-.25, .5, -.25))); }
       vec3 dec(vec3 c){ c = vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); c = max(c, 0.); return c / max(1. - max(c.r, max(c.g, c.b)), .004) / ex; }
       void main(){
@@ -113,6 +114,7 @@ export class Picture {
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 q = clamp(ivec2(b) + ivec2(x, y), ivec2(0), ivec2(lo) - 1); vec3 c = texelFetch(tC, q, 0).rgb; c = enc(bad(c) ? vec3(0.) : c); float d = texelFetch(tD, q, 0).x; vec2 o = b + vec2(x, y) - p; float r = dot(o, o), w = exp(-2.9 * r); m += c; m2 += c * c; sum += c * w; W += w; conf = max(conf, w); far = max(far, d); if (d < near) { near = d; best = vec2(q); } }
         vec3 cur = sum / W; m /= 9.; vec3 sd = sqrt(max(m2 / 9. - m * m, 0.)); float z = nf.x * nf.y / (nf.y - near * (nf.y - nf.x)), zf = nf.x * nf.y / (nf.y - far * (nf.y - nf.x)), k0 = 1.;
         vec2 was = vUv; if (z > .62) { vec4 c = re * vec4(vUv * 2. - 1., near * 2. - 1., 1.); was = c.xy / c.w * .5 + .5; k0 = c.w; } // nearer than that are Pip's own whiskers and paws, which move with the view
+        vec3 mv = texelFetch(tV, ivec2(best), 0).xyz; if (mv.z > 0. && !bad(mv)) { was = vUv - mv.xy; k0 = mv.z / max(z, .01); } // it moved by itself: follow it
         if (fresh > .5 || was.x < 0. || was.y < 0. || was.x > 1. || was.y > 1.) { gl_FragColor = vec4(cur, z); return; }
         vec2 h = was * hi, i = floor(h - .5) + .5, f = h - i, w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f), w12 = w1 + w2, t0 = (i - 1.) / hi, t3 = (i + 2.) / hi, t12 = (i + w2 / w12) / hi; // five-read cubic, so the old picture doesn't blur as it moves
         vec3 old = textureLod(tH, vec2(t12.x, t0.y), 0.).rgb * w12.x * w0.y + textureLod(tH, vec2(t0.x, t12.y), 0.).rgb * w0.x * w12.y + textureLod(tH, t12, 0.).rgb * w12.x * w12.y + textureLod(tH, vec2(t3.x, t12.y), 0.).rgb * w3.x * w12.y + textureLod(tH, vec2(t12.x, t3.y), 0.).rgb * w12.x * w3.y; old /= w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
@@ -150,7 +152,7 @@ export class Picture {
     this.main.setSize(lw, lh); this.lit.setSize(this.tier.ao ? lw : 1, this.tier.ao ? lh : 1); this.ao.setSize(this.tier.ao ? lw >> 1 : 1, this.tier.ao ? lh >> 1 : 1); for (const t of this.hist) t.setSize(w, h);
     this.b[0].setSize(w >> 2, h >> 2); this.b[1].setSize(w >> 2, h >> 2); this.b[2].setSize(w >> 4, h >> 4); this.b[3].setSize(w >> 4, h >> 4);
   }
-  setTier(t) { this.tier = t; det.value = t.taa ? 1 : 0; if (t.ao) { const d = this.mAO.defines; d.AO = t.ao; d.DUST = t.dust; this.mAO.needsUpdate = true; } this.w = 0; if (!t.taa) for (const r of [this.main, this.ao, this.lit, ...this.hist, ...this.b]) r.dispose(); }
+  setTier(t) { this.tier = t; det.value = t.taa ? 1 : 0; if (t.ao) { const d = this.mAO.defines; d.AO = t.ao; d.DUST = t.dust; this.mAO.needsUpdate = true; } this.w = 0; if (!t.taa) for (const r of [this.main, this.ao, this.lit, ...this.hist, ...this.b, this.motion.rt]) r.dispose(); }
   blit(m, to) { this.quad.material = m; this.R.setRenderTarget(to); this.R.render(this.qs, this.qc); }
   render(scene, cam, sun, t, look) {
     const R = this.R; if (!this.tier.taa) { R.setRenderTarget(null); R.render(scene, cam); return; }
@@ -160,7 +162,7 @@ export class Picture {
     const auto = R.shadowMap.autoUpdate; R.setRenderTarget(this.main); R.render(scene, cam); R.shadowMap.autoUpdate = false; const sm = sun.shadow.map; let src = this.main;
     if (this.tier.ao) { const u = this.mAO.uniforms; u.P.value.copy(P); u.Pi.value.copy(cam.projectionMatrixInverse); u.Vi.value.copy(cam.matrixWorld); u.SM.value.copy(sun.shadow.matrix); u.tS.value = sm?.texture ?? null; u.hasS.value = sm && look.dust ? 1 : 0; u.px.value.set(1 / w, 1 / h); u.k.value = this.frame % 32; this.blit(this.mAO, this.ao);
       const l = this.mLit.uniforms; l.px.value.set(1 / w, 1 / h); l.nf.value.set(cam.near, cam.far); l.sun.value.copy(sun.color).multiplyScalar(sun.intensity); l.dust.value = look.dust || 0; this.blit(this.mLit, this.lit); src = this.lit; }
-    e[8] = e8; e[9] = e9; cam.projectionMatrixInverse.copy(P).invert();
+    this.motion.draw(R, scene, cam, this.list, this.vp, this.fresh ? this.vp : this.prev, this.main.depthTexture, w, h); e[8] = e8; e[9] = e9; cam.projectionMatrixInverse.copy(P).invert();
     const ex = R.toneMappingExposure, j = this.mJoin.uniforms, [a, b] = this.hist; j.tC.value = src.texture; j.tH.value = a.texture; j.jit.value.set(jx, jy); j.lo.value.set(w, h); j.hi.value.set(this.w, this.h); j.nf.value.set(cam.near, cam.far); j.fresh.value = this.fresh ? 1 : 0; j.ex.value = 1; this.blit(this.mJoin, b); this.hist = [b, a]; this.prev.copy(this.vp); this.fresh = false;
     const B = this.mBright.uniforms; B.tC.value = b.texture; B.px.value.set(1 / this.w, 1 / this.h); B.ex.value = ex; this.blit(this.mBright, this.b[0]);
     const bl = (a, b, x, y) => { const u = this.mBlur.uniforms; u.tC.value = a.texture; u.d.value.set(x / a.width, y / a.height); this.blit(this.mBlur, b); };

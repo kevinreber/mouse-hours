@@ -37,6 +37,7 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/items.js` | Food, shinies and quest objects |
 | `js/core.js` | Map builder and physics |
 | `js/surface.js` | The material every wall, floor and road uses: depth, self-shadowing, anti-tiling, fine grain |
+| `js/motion.js` | Where each moving thing was a frame ago, so joined frames stay sharp on walkers, animals and cars |
 | `js/vt.js` | Streams 4K surfaces: rebuilds only the tiles on screen from their neural files |
 | `js/visible.js` | Finds what can be seen, skips what can't, coarser shapes far away, and kept shadows |
 | `js/pack.js` | Compresses model textures on the graphics card, in the background |
