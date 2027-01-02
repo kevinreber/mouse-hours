@@ -2,6 +2,8 @@
 
 A 3D browser adventure played through the eyes of Pip, a mouse in New York. Raid Apartment 4B, dodge taxis and a bodega cat, and make deals with rats, squirrels and pigeons to put a midwinter feast together.
 
+Play it at https://mouse-hours.vercel.app
+
 ## Run it
 
 There is no build step. Serve the folder and open it:
@@ -55,3 +57,7 @@ A stop on a hunter's `path` can carry a second point, `[x, z, lookX, lookZ]`: th
 ## Making changes
 
 Every change goes on its own branch and in its own pull request into `main`.
+
+## The live site
+
+The site is on Vercel, which serves this repository as it is, with no build step. Every merge into `main` goes live by itself.
