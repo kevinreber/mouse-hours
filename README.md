@@ -45,7 +45,9 @@ WASD run and climb, mouse look, Space jump, Shift sprint, C sneak, E talk or use
 | `js/visible.js` | Finds what can be seen, skips what can't, coarser shapes far away, and kept shadows |
 | `js/pack.js` | Compresses model textures on the graphics card, in the background |
 | `js/look.js` | The picture: quality levels, anti-aliasing, worn models, light shafts, contact shadows, dust, grain and grading |
-| `js/audio.js` | Synthesised sound and music |
+| `js/synth.js` | Makes every sound effect, animal voice and background loop from arithmetic (`js/synthworker.js` runs it off the game's thread) |
+| `js/audio.js` | The mixer: distance, direction, walls, echo, and the music |
+| `js/soundscape.js` | What each place sounds like, traffic and trains, and what Pip's paws are on |
 | `js/dread.js` | The heartbeat when Pip is noticed or chased, and the giant's footsteps through walls and floors |
 
 One unit is about 8 cm.
@@ -65,6 +67,10 @@ A new furniture model goes in `assets/models/`, in the `NEED` list in `js/assets
 Hunters see you by the light you stand in. `Shade` in `js/shade.js` adds up the place's `sun` and every lamp that can reach Pip, compared with open floor in the same place, so any lamp you add with `B.light` counts on its own. The bar under the eye shows the result. A hunter's `night` in `js/maps.js` is the share of its sight it keeps in full darkness. Noise never gives you away by itself: it brings a hunter over to look. The giant's phone light cancels the dark wherever it falls.
 
 A stop on a hunter's `path` can carry a second point, `[x, z, lookX, lookZ]`: the giant stops there and looks under whatever stands at that point.
+
+## Sound
+
+There are no audio files. To add a sound, add a recipe to `R` in `js/synth.js`, then give it a name and loudness in `SFX` in `js/audio.js` and call `sfx('name', 1, { x, y, z })`. Leave the position out for something Pip does. A place's echo, hums and occasional noises are in `PLACE` in `js/soundscape.js`. Floors take their sound from the surface name they are built with, so a new `B.box('metal', ...)` already sounds like metal.
 
 ## Making changes
 

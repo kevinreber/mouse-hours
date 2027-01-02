@@ -89,7 +89,7 @@ export function fridayNight(B, G, place) {
     const m = put(baitBox(), x, 0, z, turn ? (x < 0 ? Math.PI / 2 : -Math.PI / 2) : z < 0 ? 0 : Math.PI), b = { id, m, on: !done[id] }; boxes.push(b); W.add({ x0: x - (turn ? 1.2 : 2), x1: x + (turn ? 1.2 : 2), y0: 0, y1: 1.7, z0: z - (turn ? 2 : 1.2), z1: z + (turn ? 2 : 1.2) });
     m.updateMatrixWorld(true); b.pel = m.userData.pellets.map(q => ({ q, p: q.getWorldPosition(new THREE.Vector3()) }));
     b.plug = () => { b.on = false; for (const c of m.userData.cork) c.visible = true; for (const q of m.userData.pellets) q.visible = false; }; if (!b.on) b.plug();
-    spots.push({ id, x, y: 0, z, r: 3.4, time: 1.5, label: 'Cork the bait box', on: () => b.on, use: () => { b.plug(); sfx('land'); spoil(id, 'Corked. Nobody is having the blue candy.'); } });
+    spots.push({ id, x, y: 0, z, r: 3.4, time: 1.5, label: 'Cork the bait box', on: () => b.on, use: () => { b.plug(); sfx('bump'); spoil(id, 'Corked. Nobody is having the blue candy.'); } });
   }
   for (const [id, x, z, ry] of BEEP) {
     const m = put(beeper(), x, 0, z, ry), ring = new THREE.Mesh(new THREE.TorusGeometry(1, .012, 6, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff7a4a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); ring.position.set(x, .45, z); B.scene.add(ring);
@@ -119,7 +119,7 @@ export function fridayNight(B, G, place) {
   };
   place.hint = touch => P.glue ? (touch ? 'Stuck! Tap Jump to pull free.' : 'Stuck! Tap Space to pull free.') : pulseT < 0 && told < 6 ? 'Hop over the noise when it reaches you.' : '';
   place.tug = () => { // one tap of jump while stuck
-    P.glue--; P.shake = Math.max(P.shake, .07); sfx('land'); if (P.glue <= 0) { P.glue = 0; P.free = 1.1; P.vy = 12; P.vx = Math.sin(P.yaw) * 9; P.vz = Math.cos(P.yaw) * 9; P.grounded = false; sfx('jump'); G.toast('Free! You left some fur behind.'); }
+    P.glue--; P.shake = Math.max(P.shake, .07); sfx('glue', .6); if (P.glue <= 0) { P.glue = 0; P.free = 1.1; P.vy = 12; P.vx = Math.sin(P.yaw) * 9; P.vz = Math.cos(P.yaw) * 9; P.grounded = false; sfx('jump'); G.toast('Free! You left some fur behind.'); }
   };
   place.update = (t, dt) => {
     old?.(t, dt); const h = G.hunters[0]; if (G.mode !== 'play') return;
@@ -127,8 +127,8 @@ export function fridayNight(B, G, place) {
     P.free = (P.free || 0) - dt; if (P.glue && P.inv > 1.6) P.glue = 0; // being hit knocks you loose
     for (const b of boards) if (b.on) {
       const over = (o, k) => Math.abs(o.x - b.x) < b.w + k && Math.abs(o.z - b.z) < b.d + k;
-      if (!P.glue && P.free <= 0 && P.inv <= 0 && P.grounded && P.y < .6 && over(P, -.25)) { P.glue = 7; P.vx = P.vz = 0; sfx('land'); sfx('squeak'); noise(b.x, b.z); if (!f.glued) { f.glued = 1; G.toast('Glue! Every paw at once!', true); } }
-      if (h && h.state === 'chase' && !(h.held > 0) && over(h, .5)) { h.held = 7; h.state = 'patrol'; h.aware = 0; h.cd = 1; b.dust(); f.frank_glued = 1; sfx('land'); G.toast('Frank: Who put a glue board th— oh.', true); spoil(b.id, 'Frank is stuck to his own trap.'); }
+      if (!P.glue && P.free <= 0 && P.inv <= 0 && P.grounded && P.y < .6 && over(P, -.25)) { P.glue = 7; P.vx = P.vz = 0; sfx('glue'); sfx('squeak'); noise(b.x, b.z); if (!f.glued) { f.glued = 1; G.toast('Glue! Every paw at once!', true); } }
+      if (h && h.state === 'chase' && !(h.held > 0) && over(h, .5)) { h.held = 7; h.state = 'patrol'; h.aware = 0; h.cd = 1; b.dust(); f.frank_glued = 1; sfx('glue', 1, h); G.toast('Frank: Who put a glue board th— oh.', true); spoil(b.id, 'Frank is stuck to his own trap.'); }
     }
     for (const b of boxes) if (b.on) for (const { q, p } of b.pel) if (q.visible && P.y < .8 && Math.hypot(P.x - p.x, P.z - p.z) < .75 && P.inv <= 0) { q.visible = false; G.hurt(1, p.x, p.z, 'Blue candy is not candy.', 5); }
     pulseT = 1;
@@ -137,7 +137,7 @@ export function fridayNight(B, G, place) {
       const r0 = b.r; b.r += dt * 11; b.ring.scale.set(b.r, 12, b.r); b.ring.material.opacity = .8 * (1 - b.r / REACH); if (b.r > REACH) { b.wait = 2.6; continue; }
       if (d < REACH + 3) { pulseT = -1; if (d >= r0 && d < b.r && P.y < .75 && P.inv <= 0 && !P.climbing && W.sees(P.x, P.y + .5, P.z, b.x + Math.sin(b.m.rotation.y) * .8, 1, b.z + Math.cos(b.m.rotation.y) * .8)) { told++; const k = d || 1; P.vx = (P.x - b.x) / k * 15; P.vz = (P.z - b.z) / k * 15; P.vy = 7; P.grounded = false; P.stam = 0; P.shake = .3; sfx('beep', 1.6); if (told === 1) G.toast('EEEEEEE! That box screams at mice.', true); } }
     }
-    if (!f.nib_free) { cry -= dt; if (cry < 0) { cry = 16; const d = Math.hypot(P.x - npc.x, P.z - npc.z); if (d < 34 && P.y < 4) { sfx('mice'); G.toast(['Nib: Pip? PIP! I\'m up on the table!', 'Nib: I found a free house! It has a door problem.', 'Nib: The floor is sticky, don\'t eat the floor!'][nagged++ % 3]); } } }
+    if (!f.nib_free) { cry -= dt; if (cry < 0) { cry = 16; const d = Math.hypot(P.x - npc.x, P.z - npc.z); if (d < 34 && P.y < 4) { sfx('greet_mice', 2, npc); G.toast(['Nib: Pip? PIP! I\'m up on the table!', 'Nib: I found a free house! It has a door problem.', 'Nib: The floor is sticky, don\'t eat the floor!'][nagged++ % 3]); } } }
     else { const a = tFree; tFree += dt; for (const [k, l] of [[1.6, 'Nib: FASTER, PIP!'], [9, 'Nib: This is the best night of my LIFE.'], [20, 'Nib: Can we come back next Friday?']]) if (a < k && tFree >= k) G.toast(l); }
     gasp -= dt; if (gasp < 0 && Math.hypot(P.x - guy.position.x, P.z - guy.position.z) < 14) { gasp = 40; G.toast('The Giant: IT\'S RIGHT THERE! FRANK! FRANK!'); noise(P.x, P.z, 90); }
   };

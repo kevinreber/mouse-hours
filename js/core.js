@@ -179,16 +179,16 @@ export class Builder {
     const k = fam + (o.noShadow || fam === 'glow' || fam === 'glass' ? '|n' : ''); (this.buckets[k] ||= []).push(out);
     return this;
   }
-  // x,z centre; y bottom. Solid unless o.col === false
+  // x,z centre; y bottom. Solid unless o.col === false. A solid keeps its family as m, which is how js/soundscape.js knows what Pip is walking on
   box(spec, x, y, z, w, h, d, o = {}) {
     this.geo(spec, o.round ? new RoundedBoxGeometry(w, h, d, 3, Math.min(o.round, w / 2.01, h / 2.01, d / 2.01)) : chamfer(w, h, d, o.sharp || /^gl(ow|ass)/.test(spec) ? 0 : Math.min(.14, Math.min(w, h, d) * .16)), x, y + h / 2, z, { long: w >= h && w >= d ? 0 : h >= d ? 1 : 2, ...o });
-    if (o.col !== false) { const sw = Math.abs(Math.sin(o.ry || 0)), cw = Math.abs(Math.cos(o.ry || 0)), W = w * cw + d * sw, D = w * sw + d * cw; this.solid(x, y, z, W, h, D, o); }
+    if (o.col !== false) { const sw = Math.abs(Math.sin(o.ry || 0)), cw = Math.abs(Math.cos(o.ry || 0)), W = w * cw + d * sw, D = w * sw + d * cw; this.solid(x, y, z, W, h, D, { ...o, m: spec.split(':')[0] }); }
     return this;
   }
-  solid(x, y, z, w, h, d, o = {}) { return this.world.add({ x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, z0: z - d / 2, z1: z + d / 2, climb: o.climb, see: o.see, tag: o.tag }); }
+  solid(x, y, z, w, h, d, o = {}) { return this.world.add({ x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, z0: z - d / 2, z1: z + d / 2, climb: o.climb, see: o.see, tag: o.tag, m: o.m }); }
   cyl(spec, x, y, z, r, h, o = {}) {
     this.geo(spec, new THREE.CylinderGeometry(o.rt ?? r, r, h, o.seg || 20, 1, !!o.open), x, y + h / 2, z, o);
-    if (o.col !== false) this.world.add({ x, z, r: Math.max(r, o.rt ?? 0), y0: y, y1: y + h, climb: o.climb, see: o.see });
+    if (o.col !== false) this.world.add({ x, z, r: Math.max(r, o.rt ?? 0), y0: y, y1: y + h, climb: o.climb, see: o.see, m: spec.split(':')[0] });
     return this;
   }
   ball(spec, x, y, z, r, o = {}) { return this.geo(spec, new THREE.SphereGeometry(r, o.seg || 18, o.seg2 || 12), x, y, z, o); }
@@ -197,7 +197,7 @@ export class Builder {
     const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), a = Math.atan2(y1 - y0, alongX ? x1 - x0 : z1 - z0);
     this.geo(spec, new THREE.BoxGeometry(alongX ? L : w, t, alongX ? w : L), (x0 + x1) / 2, (y0 + y1) / 2 - t / 2, (z0 + z1) / 2, alongX ? { rz: a } : { rx: -a });
     const n = Math.ceil(Math.abs(y1 - y0) / .22);
-    for (let i = 0; i < n; i++) { const f = (i + .5) / n, y = lerp(y0, y1, (i + 1) / n); this.solid(lerp(x0, x1, f), y - .35, lerp(z0, z1, f), alongX ? Math.abs(x1 - x0) / n + .05 : w, .35, alongX ? w : Math.abs(z1 - z0) / n + .05); }
+    for (let i = 0; i < n; i++) { const f = (i + .5) / n, y = lerp(y0, y1, (i + 1) / n); this.solid(lerp(x0, x1, f), y - .35, lerp(z0, z1, f), alongX ? Math.abs(x1 - x0) / n + .05 : w, .35, alongX ? w : Math.abs(z1 - z0) / n + .05, { m: spec.split(':')[0] }); }
     return this;
   }
   // a tin or packet wearing label i
