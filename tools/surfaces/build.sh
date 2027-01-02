@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuilds assets/surfaces from real 4K scans. Needs Python with numpy, scipy, opencv-python-headless, pillow and jax, and about
-# 6 GB of memory. Takes about an hour on four cores.
+# 6 GB of memory. Takes about half an hour on four cores.
 #   tools/surfaces/build.sh <folder of scans> [surface ...]
 # The folder holds one sub-folder per scan, named as in assets/CREDITS.md, with its 4K JPG maps from polyhaven.com
 # (diff, disp, rough, ao, nor_gl) or ambientcg.com (the "4K-JPG" download, unzipped). The scans are about 560 MB, so they
